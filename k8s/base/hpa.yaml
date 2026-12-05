@@ -1,0 +1,46 @@
+# =========================================================================
+# HorizontalPodAutoscaler — AlgoLens App Pods
+# =========================================================================
+# Requires the Kubernetes Metrics Server to be installed on the cluster.
+# On EKS: kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+# =========================================================================
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: algolens-hpa
+  namespace: algolens
+  labels:
+    app.kubernetes.io/name: algolens
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: algolens-deployment
+  minReplicas: 2    # Always run 2 pods for high availability
+  maxReplicas: 6    # Scale out to 6 under heavy load; adjust per instance type
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60    # Scale up when avg CPU > 60%
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 75    # Scale up when avg memory > 75%
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60    # Wait 60s before scaling up again
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300   # Wait 5 min before scaling down (avoids flapping)
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 120

@@ -1,5 +1,5 @@
-import type { Request } from "express";
-import { createValidator, type ValidationErrorDetail } from "./authValidators.js";
+import { z } from "zod";
+import { validateZodRequest } from "./zodMiddleware.js";
 
 const MAX_ALGORITHM_ID_LENGTH = 100;
 const MAX_CODE_LENGTH = 20000;
@@ -8,75 +8,91 @@ const MAX_STEP_BYTES = 32768;
 const MAX_CATEGORY_LENGTH = 100;
 const MAX_DEFAULT_INPUT_LENGTH = 5000;
 
-function validateOptionalBoundedString(
-  value: unknown,
-  field: string,
-  maxLength: number,
-  errors: ValidationErrorDetail[]
-): void {
-  if (value === undefined) return;
-  if (typeof value !== "string") {
-    errors.push({ field, message: `${field} must be a string.` });
-  } else if (value.length > maxLength) {
-    errors.push({ field, message: `${field} cannot exceed ${maxLength} characters.` });
-  }
-}
+const requiredAlgorithmId = z
+  .string({ error: "algorithmId is required." })
+  .trim()
+  .min(1, "algorithmId is required.")
+  .max(MAX_ALGORITHM_ID_LENGTH, `algorithmId cannot exceed ${MAX_ALGORITHM_ID_LENGTH} characters.`);
 
-function validateRequiredAlgorithmId(value: unknown, errors: ValidationErrorDetail[]): void {
-  if (!value || typeof value !== "string" || !value.trim()) {
-    errors.push({ field: "algorithmId", message: "algorithmId is required." });
-  } else if (value.trim().length > MAX_ALGORITHM_ID_LENGTH) {
-    errors.push({
-      field: "algorithmId",
-      message: `algorithmId cannot exceed ${MAX_ALGORITHM_ID_LENGTH} characters.`,
-    });
-  }
-}
-
-export const validateTutorRequest = createValidator((req: Request) => {
-  const errors: ValidationErrorDetail[] = [];
-  const { algorithmId, code, step, userQuery, hintLevel } = req.body;
-
-  validateRequiredAlgorithmId(algorithmId, errors);
-  validateOptionalBoundedString(code, "code", MAX_CODE_LENGTH, errors);
-  validateOptionalBoundedString(userQuery, "userQuery", MAX_QUERY_LENGTH, errors);
-
-  if (hintLevel !== undefined && hintLevel !== 1 && hintLevel !== 2 && hintLevel !== 3) {
-    errors.push({ field: "hintLevel", message: "hintLevel must be 1, 2, or 3." });
-  }
-
-  if (
-    !step ||
-    typeof step !== "object" ||
-    Array.isArray(step) ||
-    typeof step.line !== "number" ||
-    !Number.isFinite(step.line)
-  ) {
-    errors.push({ field: "step", message: "A valid trace step snapshot with 'line' is required." });
-  } else {
+const tutorStepSchema = z
+  .looseObject({
+    line: z
+      .number({ error: "A valid trace step snapshot with 'line' is required." })
+      .finite("A valid trace step snapshot with 'line' is required."),
+  })
+  .superRefine((step, ctx) => {
     try {
       if (JSON.stringify(step).length > MAX_STEP_BYTES) {
-        errors.push({
-          field: "step",
+        ctx.addIssue({
+          code: "custom",
+          path: ["step"],
           message: `Trace step payload cannot exceed ${MAX_STEP_BYTES} bytes.`,
         });
       }
     } catch {
-      errors.push({ field: "step", message: "Trace step payload is not serializable." });
+      ctx.addIssue({
+        code: "custom",
+        path: ["step"],
+        message: "Trace step payload is not serializable.",
+      });
     }
-  }
+  });
 
-  return errors;
+const tutorBodySchema = z.strictObject({
+  algorithmId: requiredAlgorithmId,
+  code: z
+    .string({ error: "code must be a string." })
+    .max(MAX_CODE_LENGTH, `code cannot exceed ${MAX_CODE_LENGTH} characters.`)
+    .optional(),
+  userQuery: z
+    .string({ error: "userQuery must be a string." })
+    .max(MAX_QUERY_LENGTH, `userQuery cannot exceed ${MAX_QUERY_LENGTH} characters.`)
+    .optional(),
+  hintLevel: z
+    .union([z.literal(1), z.literal(2), z.literal(3)], {
+      error: "hintLevel must be 1, 2, or 3.",
+    })
+    .optional(),
+  step: tutorStepSchema,
 });
 
-export const validateEdgeCaseRequest = createValidator((req: Request) => {
-  const errors: ValidationErrorDetail[] = [];
-  const { algorithmId, algorithmCategory, code, defaultInput } = req.body;
-
-  validateRequiredAlgorithmId(algorithmId, errors);
-  validateOptionalBoundedString(algorithmCategory, "algorithmCategory", MAX_CATEGORY_LENGTH, errors);
-  validateOptionalBoundedString(code, "code", MAX_CODE_LENGTH, errors);
-  validateOptionalBoundedString(defaultInput, "defaultInput", MAX_DEFAULT_INPUT_LENGTH, errors);
-
-  return errors;
+const edgeCaseBodySchema = z.strictObject({
+  algorithmId: requiredAlgorithmId,
+  algorithmCategory: z
+    .string({ error: "algorithmCategory must be a string." })
+    .max(MAX_CATEGORY_LENGTH, `algorithmCategory cannot exceed ${MAX_CATEGORY_LENGTH} characters.`)
+    .optional(),
+  code: z
+    .string({ error: "code must be a string." })
+    .max(MAX_CODE_LENGTH, `code cannot exceed ${MAX_CODE_LENGTH} characters.`)
+    .optional(),
+  defaultInput: z
+    .string({ error: "defaultInput must be a string." })
+    .max(
+      MAX_DEFAULT_INPUT_LENGTH,
+      `defaultInput cannot exceed ${MAX_DEFAULT_INPUT_LENGTH} characters.`
+    )
+    .optional(),
 });
+
+const historyQuerySchema = z.strictObject({
+  algorithmId: requiredAlgorithmId.optional(),
+  kind: z.enum(["tutor", "edge_cases"], { error: "kind must be 'tutor' or 'edge_cases'." }).optional(),
+  limit: z
+    .string()
+    .regex(/^\d+$/, "limit must be a positive integer.")
+    .refine((v) => {
+      const n = Number.parseInt(v, 10);
+      return n >= 1 && n <= 100;
+    }, "limit must be between 1 and 100.")
+    .optional(),
+});
+
+const historyIdParamSchema = z.object({
+  id: z.string({ error: "Valid history entry UUID is required." }).uuid("Valid history entry UUID is required."),
+});
+
+export const validateTutorRequest = validateZodRequest({ body: tutorBodySchema });
+export const validateEdgeCaseRequest = validateZodRequest({ body: edgeCaseBodySchema });
+export const validateGeminiHistoryQuery = validateZodRequest({ query: historyQuerySchema });
+export const validateGeminiHistoryIdParam = validateZodRequest({ params: historyIdParamSchema });

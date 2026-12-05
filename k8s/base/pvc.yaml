@@ -5,11 +5,20 @@ metadata:
   namespace: algolens
   labels:
     app.kubernetes.io/name: algolens
+  annotations:
+    # NOTE: When using an external PostgreSQL database (RDS / Neon / Aurora),
+    # this PVC is NOT mounted by the main deployment pod.
+    # It is retained here for optional use-cases such as:
+    #   - Storing uploaded files or user-generated exports
+    #   - Local Postgres data if running an in-cluster Postgres StatefulSet
+    # On AWS EKS with the EBS CSI driver, the storageClassName below
+    # auto-provisions a gp3 EBS volume in the same AZ as the node.
+    # Annotate with ebs.csi.aws.com/volumeType: gp3 for cost efficiency.
 spec:
-  # ReadWriteOnce: volume can be mounted as read-write by a single node
-  # Required for SQLite's single-process write lock semantics
+  # ReadWriteOnce: single-node volume (EBS); use ReadWriteMany (EFS) for multi-pod
   accessModes:
     - ReadWriteOnce
+  storageClassName: gp2   # Change to "gp3" once gp3 StorageClass is configured on EKS
   resources:
     requests:
-      storage: 1Gi
+      storage: 5Gi        # Increase if storing user uploads

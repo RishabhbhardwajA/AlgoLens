@@ -1,8 +1,8 @@
+import "./setupEnv.js";
 import app from "../src/app.js";
 import http from "node:http";
 import workerApp from "../src/tracer/java/worker/server.js";
 import {
-  JavaTraceProvider,
   LocalJavaTraceExecutor,
   RemoteJavaTraceDispatcher,
 } from "../src/services/execution/javaTraceProvider.js";
@@ -11,12 +11,14 @@ import { executionService } from "../src/services/execution/executionService.js"
 import { MockExecutionProvider } from "../src/services/execution/mockExecutionProvider.js";
 import { userRepository } from "../src/repositories/userRepository.js";
 import { authService } from "../src/services/authService.js";
+import { ensureDatabaseReady, closeDatabase } from "../src/db/connection.js";
 
 async function runExecutionTests() {
   console.log("=== STARTING HARDENED MULTI-LANGUAGE EXECUTION & TRACING TESTS ===");
+  await ensureDatabaseReady();
 
   // Create verified test user + session cookie for protected /execution HTTP calls
-  const testExecUser = userRepository.createUser({
+  const testExecUser = await userRepository.createUser({
     name: "Exec Test User",
     email: `exec_tester_${Date.now()}@example.com`,
     password_hash: null,
@@ -633,6 +635,7 @@ public class Solution {
     console.log(`========================================================\n`);
   } finally {
     server.close();
+    await closeDatabase();
   }
 }
 

@@ -1,0 +1,36 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Extends the base manifests with AWS-specific overrides
+namespace: algolens
+
+resources:
+  - ../../base/namespace.yaml
+  - ../../base/configmap.yaml
+  - ../../base/deployment.yaml
+  - ../../base/service.yaml
+  - ../../base/worker-deployment.yaml
+  - ../../base/worker-service.yaml
+  - ../../base/networkpolicy.yaml
+  - ../../base/hpa.yaml
+  - ../../base/ingress.yaml     # AWS ALB ingress
+
+# Override ConfigMap values for AWS environment
+configMapGenerator:
+  - name: algolens-config
+    namespace: algolens
+    behavior: merge
+    literals:
+      - CLIENT_URL=https://YOUR_DOMAIN
+      - DB_SSL=true
+      - NODE_ENV=production
+
+# Image tags are injected by CI/CD (GitHub Actions or Jenkins)
+# Replace <AWS_ACCOUNT_ID> and <AWS_REGION>
+images:
+  - name: algolens
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/algolens
+    newTag: latest
+  - name: algolens-java-worker
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/algolens-worker
+    newTag: latest

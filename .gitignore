@@ -33,6 +33,7 @@ dist-ssr
 *.db.backup
 data/*.db
 backend/data/*.db
+backend/data/pglite-dev/
 backend/src/database/*.db
 backend/dist/database/*.db
 scratch/

@@ -6,51 +6,52 @@ import type {
   ChallengeStats,
   BookmarkedTraceRecord,
   WeakTopicSummary,
+  CustomTestCaseRecord,
 } from "../types/index.js";
 
 export const userService = {
-  getBookmarks(userId: string): string[] {
+  async getBookmarks(userId: string): Promise<string[]> {
     return userRepository.getBookmarks(userId);
   },
 
-  addBookmark(userId: string, algorithmId: string): string[] {
-    userRepository.addBookmark(userId, algorithmId.trim());
+  async addBookmark(userId: string, algorithmId: string): Promise<string[]> {
+    await userRepository.addBookmark(userId, algorithmId.trim());
     return userRepository.getBookmarks(userId);
   },
 
-  removeBookmark(userId: string, algorithmId: string): string[] {
-    userRepository.removeBookmark(userId, algorithmId.trim());
+  async removeBookmark(userId: string, algorithmId: string): Promise<string[]> {
+    await userRepository.removeBookmark(userId, algorithmId.trim());
     return userRepository.getBookmarks(userId);
   },
 
-  getProgress(userId: string): ProgressRecord[] {
+  async getProgress(userId: string): Promise<ProgressRecord[]> {
     return userRepository.getProgress(userId);
   },
 
-  recordProgress(
+  async recordProgress(
     userId: string,
     algorithmId: string,
     data: { completed?: boolean; quiz_score?: number; steps_explored?: number }
-  ): ProgressRecord {
+  ): Promise<ProgressRecord> {
     return userRepository.recordProgress(userId, algorithmId.trim(), data);
   },
 
-  getSnippets(userId: string): SnippetRecord[] {
+  async getSnippets(userId: string): Promise<SnippetRecord[]> {
     return userRepository.getSnippets(userId);
   },
 
-  saveSnippet(
+  async saveSnippet(
     userId: string,
     data: { title: string; code: string; input_data?: string; algorithm_category?: string }
-  ): SnippetRecord {
+  ): Promise<SnippetRecord> {
     return userRepository.createSnippet(userId, data);
   },
 
-  deleteSnippet(userId: string, snippetId: string): boolean {
+  async deleteSnippet(userId: string, snippetId: string): Promise<boolean> {
     return userRepository.deleteSnippet(userId, snippetId);
   },
 
-  recordChallengeAttempt(
+  async recordChallengeAttempt(
     userId: string,
     data: {
       algorithmId: string;
@@ -61,30 +62,56 @@ export const userService = {
       isCorrect: boolean;
       xpEarned: number;
     }
-  ): ChallengeAttemptRecord {
+  ): Promise<ChallengeAttemptRecord> {
     return userRepository.recordChallengeAttempt(userId, data);
   },
 
-  getChallengeStats(userId: string): ChallengeStats {
+  async getChallengeStats(userId: string): Promise<ChallengeStats> {
     return userRepository.getChallengeStats(userId);
   },
 
-  getWeakTopicsAnalytics(userId: string): WeakTopicSummary[] {
+  async getWeakTopicsAnalytics(userId: string): Promise<WeakTopicSummary[]> {
     return userRepository.getWeakTopicsAnalytics(userId);
   },
 
-  getTraceBookmarks(userId: string): BookmarkedTraceRecord[] {
+  async getTraceBookmarks(userId: string): Promise<BookmarkedTraceRecord[]> {
     return userRepository.getTraceBookmarks(userId);
   },
 
-  addTraceBookmark(
+  async addTraceBookmark(
     userId: string,
     data: { algorithmId: string; stepIndex: number; stepSnapshot: string; note?: string }
-  ): BookmarkedTraceRecord {
+  ): Promise<BookmarkedTraceRecord> {
     return userRepository.addTraceBookmark(userId, data);
   },
 
-  removeTraceBookmark(userId: string, bookmarkId: string): boolean {
+  async removeTraceBookmark(userId: string, bookmarkId: string): Promise<boolean> {
     return userRepository.removeTraceBookmark(userId, bookmarkId);
+  },
+
+  async getCustomTestCases(
+    userId: string,
+    algorithmId?: string
+  ): Promise<CustomTestCaseRecord[]> {
+    return userRepository.getCustomTestCases(userId, algorithmId);
+  },
+
+  async saveCustomTestCase(
+    userId: string,
+    data: {
+      algorithmId: string;
+      title: string;
+      inputRaw: string;
+      inputPayload?: unknown;
+      adversarialReason?: string;
+      expectedBehavior?: string;
+      source?: "user" | "gemini";
+    }
+  ): Promise<CustomTestCaseRecord> {
+    return userRepository.createCustomTestCase(userId, data);
+  },
+
+  async deleteCustomTestCase(userId: string, testCaseId: string): Promise<boolean> {
+    return userRepository.deleteCustomTestCase(userId, testCaseId);
   },
 };

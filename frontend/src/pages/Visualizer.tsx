@@ -291,11 +291,10 @@ export default function VisualizerPage() {
                 if (resolvedBookmarkId) toggleBookmark(resolvedBookmarkId);
               });
             }}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all border backdrop-blur-md cursor-pointer ${
-              bookmarked
-                ? "bg-indigo-50/90 text-indigo-700 border-indigo-200/80 shadow-xs"
-                : "bg-white/75 hover:bg-white text-slate-700 border-white/90 ring-1 ring-slate-200/60"
-            }`}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all border backdrop-blur-md cursor-pointer ${bookmarked
+              ? "bg-indigo-50/90 text-indigo-700 border-indigo-200/80 shadow-xs"
+              : "bg-white/75 hover:bg-white text-slate-700 border-white/90 ring-1 ring-slate-200/60"
+              }`}
             title={bookmarked ? "Bookmarked (Click to remove)" : "Save to my bookmarks"}
           >
             <Bookmark
@@ -307,11 +306,10 @@ export default function VisualizerPage() {
           <button
             type="button"
             onClick={toggleChallengeMode}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all border backdrop-blur-md cursor-pointer ${
-              isChallengeMode
-                ? "bg-amber-50/90 text-amber-800 border-amber-300/80 shadow-xs"
-                : "bg-white/75 hover:bg-white text-slate-700 border-white/90 ring-1 ring-slate-200/60"
-            }`}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all border backdrop-blur-md cursor-pointer ${isChallengeMode
+              ? "bg-amber-50/90 text-amber-800 border-amber-300/80 shadow-xs"
+              : "bg-white/75 hover:bg-white text-slate-700 border-white/90 ring-1 ring-slate-200/60"
+              }`}
             title="Toggle Interactive Predict Next Step Quiz Mode"
           >
             <Trophy className={`w-3.5 h-3.5 ${isChallengeMode ? "text-amber-600" : "text-slate-500"}`} />
@@ -368,33 +366,30 @@ export default function VisualizerPage() {
             <button
               type="button"
               onClick={() => setActiveTab("ast")}
-              className={`px-3 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === "ast"
-                  ? "glass-capsule-active"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`px-3 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap ${activeTab === "ast"
+                ? "glass-capsule-active"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               AST Visualizer
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("complexity")}
-              className={`px-3 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === "complexity"
-                  ? "glass-capsule-active"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`px-3 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap ${activeTab === "complexity"
+                ? "glass-capsule-active"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               Complexity Matrix
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("benchmarks")}
-              className={`px-3 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === "benchmarks"
-                  ? "glass-capsule-active"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`px-3 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap ${activeTab === "benchmarks"
+                ? "glass-capsule-active"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               Benchmarks
             </button>

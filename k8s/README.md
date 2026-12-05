@@ -1,202 +1,338 @@
-# AlgoLens — Kubernetes Deployment Guide
+# AlgoLens — AWS Kubernetes Deployment Guide
 
-This directory contains the production-ready Kubernetes manifests for deploying **AlgoLens** using Kustomize.
+> **Stack:** EKS (Kubernetes) · ECR (Container Registry) · RDS PostgreSQL / Neon · ALB Ingress · GitHub Actions CI/CD
 
 ---
 
-## 1. Kubernetes Architecture Overview
-
-AlgoLens is deployed as a single-replica, containerized service running both the Express API and the Vite single-page application (SPA).
+## Architecture Overview
 
 ```text
-               Kubernetes Cluster (Namespace: algolens)
-┌─────────────────────────────────────────────────────────────────────────┐
-│                                                                         │
-│   [ Developer / Ingress / Port-Forward (localhost:5000) ]               │
-│                                 │                                       │
-│                                 ▼                                       │
-│                    [Service: algolens-service]                          │
-│                      (ClusterIP, Port 5000)                             │
-│                                 │                                       │
-│                                 ▼                                       │
-│                 [Deployment: algolens-deployment]                       │
-│                        (Replicas: 1)                                    │
-│       ┌─────────────────────────────────────────────────┐               │
-│       │ Pod: algolens-xxxx                              │               │
-│       │                                                 │               │
-│       │  • Non-root user (UID 1000)                     │               │
-│       │  • Capabilities: ALL dropped                    │               │
-│       │  • Seccomp profile: RuntimeDefault              │               │
-│       │  • readOnlyRootFilesystem: true                 │               │
-│       │                                                 │               │
-│       │  Mounts:                                        │               │
-│       │   ├── /tmp (emptyDir)                           │               │
-│       │   └── /data ───────► [PVC: algolens-data-pvc]   │               │
-│       │                           │ (1Gi ReadWriteOnce) │               │
-│       │                           ▼                     │               │
-│       │                  algolens.db (SQLite)           │               │
-│       └─────────────────────────────────────────────────┘               │
-│                                                                         │
-│   [ConfigMap: algolens-config]        [Secret: algolens-secrets]        │
-│   (NODE_ENV, PORT, DATABASE_PATH)     (JWT_SECRET - injected at runtime)│
-└─────────────────────────────────────────────────────────────────────────┘
+                    Internet
+                       │
+              [Route 53 / DNS]
+                       │
+         [AWS Application Load Balancer]
+        (ALB Ingress, HTTPS, WAF optional)
+                       │
+         Kubernetes Cluster (EKS)
+         Namespace: algolens
+         ┌─────────────────────────────────────────────┐
+         │                                             │
+         │  [Service: algolens-service (ClusterIP)]    │
+         │               │                             │
+         │               ▼                             │
+         │  [Deployment: algolens-deployment]          │
+         │   Replicas: 2–6 (HPA auto-scales)           │
+         │   ┌────────────────────────────────────┐    │
+         │   │ Pod: algolens-xxxx                 │    │
+         │   │  • Non-root UID 1000               │    │
+         │   │  • readOnlyRootFilesystem          │    │
+         │   │  • ALL capabilities dropped        │    │
+         │   │  • Seccomp: RuntimeDefault         │    │
+         │   └────────────────────────────────────┘    │
+         │                                             │
+         │  [Deployment: algolens-java-worker]         │
+         │   (Isolated execution sandbox, no secrets)  │
+         │   NetworkPolicy: no internet egress         │
+         │                                             │
+         │  [ConfigMap: algolens-config]               │
+         │  [Secret: algolens-secrets]  ←── AWS Secrets Manager (optional)
+         │  [HPA: algolens-hpa]                        │
+         └─────────────────────────────────────────────┘
+                       │
+           [RDS PostgreSQL / Neon / Aurora]
+           (External — not inside cluster)
 ```
-
-### The Single-Replica Constraint (SQLite)
-> [!IMPORTANT]
-> **Why `replicas: 1`?**
-> AlgoLens uses embedded SQLite (`node:sqlite`) with Write-Ahead Logging (WAL). SQLite relies on OS-level file advisory locks and cannot coordinate concurrent write transactions across multiple Pods simultaneously mounting the same storage volume. Scaling horizontally beyond 1 replica requires migrating to a networked client-server database (e.g. PostgreSQL or MySQL).
 
 ---
 
-## 2. Directory Structure
+## Directory Structure
 
 ```text
-k8s/
-├── base/
-│   ├── namespace.yaml      # Creates 'algolens' isolated namespace
-│   ├── configmap.yaml      # Non-sensitive configuration (PORT, NODE_ENV, DATABASE_PATH)
-│   ├── pvc.yaml            # PersistentVolumeClaim for SQLite storage (ReadWriteOnce)
-│   ├── deployment.yaml     # Hardened Pod deployment with health probes & non-root user
-│   ├── service.yaml        # ClusterIP service exposing port 5000
-│   └── kustomization.yaml  # Aggregates resources and manages image tags
-└── README.md
+k8s/base/
+├── namespace.yaml          Creates 'algolens' isolated namespace
+├── configmap.yaml          Non-sensitive config (NODE_ENV, Gemini limits, SMTP host)
+├── secret.template.yaml    Secret reference template — NEVER commit real values
+├── deployment.yaml         Hardened main app pod (2 replicas, RollingUpdate)
+├── service.yaml            ClusterIP service on port 5000
+├── worker-deployment.yaml  Isolated Java trace worker pod
+├── worker-service.yaml     ClusterIP service for worker on port 5050
+├── networkpolicy.yaml      Worker egress isolation policy
+├── hpa.yaml                HorizontalPodAutoscaler (CPU 60% / Memory 75%)
+├── ingress.yaml            AWS ALB Ingress (HTTPS, ACM cert, WAF-ready)
+├── pvc.yaml                EBS PVC (gp2/gp3) — for file uploads if needed
+└── kustomization.yaml      Aggregates all resources; image tags set by CI/CD
 ```
 
 ---
 
-## 3. Step-by-Step Deployment Instructions
+## Prerequisites
 
-### Prerequisites
-- `kubectl` v1.28+
-- A running Kubernetes cluster (e.g., [Minikube](https://minikube.sigs.k8s.io/) or [kind](https://kind.sigs.k8s.io/))
-- Locally built Docker image `algolens:local`
+| Tool | Version | Purpose |
+|------|---------|---------|
+| `kubectl` | v1.28+ | Cluster management |
+| `aws` CLI | v2 | AWS authentication |
+| `kustomize` | v5+ | Manifest rendering |
+| `docker` | v25+ | Local image builds |
+| EKS Cluster | K8s 1.28+ | Target cluster |
+| AWS Load Balancer Controller | v2.7+ | ALB Ingress provisioning |
+| EKS Metrics Server | latest | HPA auto-scaling |
 
-### Step 1: Start your local cluster
+---
+
+## Step-by-Step AWS Deployment
+
+### Step 1 — Create ECR Repositories
+
 ```bash
-# Option A: Using Minikube
-minikube start
+AWS_REGION=ap-south-1          # change to your region
+AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 
-# Option B: Using kind
-kind create cluster --name algolens-cluster
+aws ecr create-repository --repository-name algolens         --region $AWS_REGION
+aws ecr create-repository --repository-name algolens-worker  --region $AWS_REGION
 ```
 
-### Step 2: Load the Docker image into the cluster
-Since `algolens:local` is built on your host machine, load it directly into your local cluster node so Kubernetes can pull it without an external registry:
+### Step 2 — Create EKS Cluster (if not existing)
 
 ```bash
-# Build the image locally
-docker build -t algolens:local .
-
-# If using Minikube:
-minikube image load algolens:local
-
-# If using kind:
-kind load docker-image algolens:local --name algolens-cluster
+# Using eksctl (easiest)
+eksctl create cluster \
+  --name algolens-cluster \
+  --region $AWS_REGION \
+  --node-type t3.medium \
+  --nodes 2 \
+  --nodes-min 2 \
+  --nodes-max 5 \
+  --managed
 ```
 
-### Step 3: Create the namespace and Secret
-Kubernetes Secrets must never be stored in source control. Generate a cryptographically random secret and create the secret object imperatively:
+> [!TIP]
+> `t3.medium` (2 vCPU, 4 GB) is sufficient to start. Use `t3.large` if you enable the Java trace worker.
+
+### Step 3 — Install AWS Load Balancer Controller
 
 ```bash
-# 1. Create the namespace
+# 1. Create IAM OIDC provider for the cluster
+eksctl utils associate-iam-oidc-provider \
+  --region $AWS_REGION --cluster algolens-cluster --approve
+
+# 2. Download the IAM policy
+curl -O https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/main/docs/install/iam_policy.json
+
+# 3. Create IAM policy
+aws iam create-policy \
+  --policy-name AWSLoadBalancerControllerIAMPolicy \
+  --policy-document file://iam_policy.json
+
+# 4. Create service account
+eksctl create iamserviceaccount \
+  --cluster algolens-cluster \
+  --namespace kube-system \
+  --name aws-load-balancer-controller \
+  --attach-policy-arn arn:aws:iam::${AWS_ACCOUNT_ID}:policy/AWSLoadBalancerControllerIAMPolicy \
+  --override-existing-serviceaccounts \
+  --approve
+
+# 5. Install via Helm
+helm repo add eks https://aws.github.io/eks-charts
+helm repo update
+helm install aws-load-balancer-controller eks/aws-load-balancer-controller \
+  -n kube-system \
+  --set clusterName=algolens-cluster \
+  --set serviceAccount.create=false \
+  --set serviceAccount.name=aws-load-balancer-controller
+```
+
+### Step 4 — Install Metrics Server (for HPA)
+
+```bash
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+```
+
+### Step 5 — Set Up GitHub Actions OIDC (no long-lived keys)
+
+```bash
+# Create IAM role that GitHub Actions can assume via OIDC
+# Replace GITHUB_ORG/REPO with your actual GitHub org/repo name
+aws iam create-role \
+  --role-name AlgoLensGitHubActionsRole \
+  --assume-role-policy-document '{
+    "Version": "2012-10-17",
+    "Statement": [{
+      "Effect": "Allow",
+      "Principal": {"Federated": "arn:aws:iam::'$AWS_ACCOUNT_ID':oidc-provider/token.actions.githubusercontent.com"},
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {"token.actions.githubusercontent.com:aud": "sts.amazonaws.com"},
+        "StringLike":  {"token.actions.githubusercontent.com:sub": "repo:GITHUB_ORG/REPO:*"}
+      }
+    }]
+  }'
+
+# Attach ECR push + EKS deploy permissions
+aws iam attach-role-policy \
+  --role-name AlgoLensGitHubActionsRole \
+  --policy-arn arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPowerUser
+
+# For EKS deploy, also add the role to EKS aws-auth ConfigMap:
+eksctl create iamidentitymapping \
+  --cluster algolens-cluster \
+  --region $AWS_REGION \
+  --arn arn:aws:iam::${AWS_ACCOUNT_ID}:role/AlgoLensGitHubActionsRole \
+  --username github-actions \
+  --group system:masters
+```
+
+### Step 6 — Set GitHub Secrets
+
+In your GitHub repository → **Settings → Secrets → Actions**, add:
+
+| Secret Name | Value |
+|-------------|-------|
+| `AWS_ACCOUNT_ID` | Your 12-digit AWS account ID |
+| `AWS_REGION` | e.g. `ap-south-1` |
+| `EKS_CLUSTER_NAME` | `algolens-cluster` |
+| `AWS_ROLE_ARN` | `arn:aws:iam::<ID>:role/AlgoLensGitHubActionsRole` |
+
+### Step 7 — Create Kubernetes Namespace and Secrets
+
+```bash
+# Update kubeconfig
+aws eks update-kubeconfig --region $AWS_REGION --name algolens-cluster
+
+# Apply namespace first
 kubectl apply -f k8s/base/namespace.yaml
 
-# 2. Generate a secure 48-byte base64 JWT secret and create the secret
-JWT_SECRET=$(openssl rand -base64 48)
-
+# Create the secret (replace all REPLACE_ values)
 kubectl create secret generic algolens-secrets \
   --namespace algolens \
-  --from-literal=JWT_SECRET="${JWT_SECRET}"
+  --from-literal=JWT_SECRET="$(openssl rand -base64 48)" \
+  --from-literal=DATABASE_URL="postgresql://user:pass@your-rds.rds.amazonaws.com:5432/algolens?sslmode=require" \
+  --from-literal=GEMINI_API_KEY="" \
+  --from-literal=GOOGLE_CLIENT_ID="" \
+  --from-literal=GOOGLE_CLIENT_SECRET="" \
+  --from-literal=GOOGLE_REDIRECT_URI="https://algolens.dev/api/auth/google/callback" \
+  --from-literal=SMTP_HOST="" \
+  --from-literal=SMTP_USER="" \
+  --from-literal=SMTP_PASS=""
 ```
 
 > [!CAUTION]
-> Kubernetes Secrets are base64-encoded by default and not encrypted at rest unless your cluster has an active EncryptionConfiguration (e.g. KMS provider). Restrict access using RBAC.
+> Never store real secret values in `secret.template.yaml` or commit them to Git. Use `kubectl create secret` imperatively, or use **AWS Secrets Manager + External Secrets Operator** for GitOps-safe secret management.
 
-### Step 4: Apply the manifests with Kustomize
+### Step 8 — Update Domain and ACM Cert in ingress.yaml
+
+Edit `k8s/base/ingress.yaml` and replace:
+- `<YOUR_DOMAIN>` → your actual domain (e.g. `algolens.dev`)
+- `<ACM_CERT_ARN>` → your ACM certificate ARN
+
 ```bash
-# Dry-run validation to preview the generated resources
-kubectl apply --dry-run=client -k k8s/base
+# Request a free ACM certificate (requires DNS validation)
+aws acm request-certificate \
+  --domain-name algolens.dev \
+  --validation-method DNS \
+  --region $AWS_REGION
+```
 
-# Apply to cluster
+### Step 9 — Deploy via CI/CD (Recommended)
+
+Push to `main` branch — GitHub Actions will automatically:
+1. Run all tests
+2. Build both Docker images
+3. Run Trivy security scan (blocks on CRITICAL/HIGH CVEs)
+4. Push images to ECR with immutable `sha-<commit>` tags
+5. Apply Kustomize manifests to EKS
+6. Wait for `RollingUpdate` rollout to complete
+
+### Step 10 — Manual Deploy (alternative)
+
+```bash
+IMAGE_TAG=sha-$(git rev-parse --short HEAD)
+ECR="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+
+# Build and push
+aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR
+docker build -t algolens:$IMAGE_TAG .
+docker build -f Dockerfile.worker -t algolens-worker:$IMAGE_TAG .
+docker push $ECR/algolens:$IMAGE_TAG
+docker push $ECR/algolens-worker:$IMAGE_TAG
+
+# Update kustomize image tags and deploy
+cd k8s/base
+kustomize edit set image \
+  "algolens=$ECR/algolens:$IMAGE_TAG" \
+  "algolens-java-worker=$ECR/algolens-worker:$IMAGE_TAG"
+cd ../..
 kubectl apply -k k8s/base
-```
-
-### Step 5: Verify rollout status
-```bash
-# Check rollout progress
-kubectl rollout status deployment/algolens-deployment -n algolens
-
-# Verify all objects
-kubectl get all,pvc -n algolens
-```
-
-Expected output:
-```text
-NAME                                      READY   STATUS    RESTARTS   AGE
-pod/algolens-deployment-xxxx-yyyy         1/1     Running   0          30s
-
-NAME                              TYPE        CLUSTER-IP       PORT(S)    AGE
-service/algolens-service          ClusterIP   10.96.120.45     5000/TCP   30s
-
-NAME                                 STATUS   VOLUME         CAPACITY   ACCESS MODES   AGE
-persistentvolumeclaim/algolens-data  Bound    pvc-1234abcd   1Gi        RWO            30s
+kubectl rollout status deployment/algolens-deployment -n algolens --timeout=180s
 ```
 
 ---
 
-## 4. Accessing the Application
-
-Since the Service type is `ClusterIP` (internal only), forward a local port to access the application:
+## Database (RDS PostgreSQL)
 
 ```bash
-kubectl port-forward service/algolens-service 5000:5000 -n algolens
+# Create RDS PostgreSQL instance (Free Tier eligible: db.t3.micro)
+aws rds create-db-instance \
+  --db-instance-identifier algolens-db \
+  --db-instance-class db.t3.micro \
+  --engine postgres \
+  --engine-version 16 \
+  --master-username algolens \
+  --master-user-password "$(openssl rand -base64 24)" \
+  --allocated-storage 20 \
+  --storage-type gp2 \
+  --no-publicly-accessible \
+  --vpc-security-group-ids <YOUR_SG_ID> \
+  --db-name algolens \
+  --region $AWS_REGION
 ```
 
-Open your browser to:
-- Frontend UI: `http://localhost:5000`
-- API Health Check: `http://localhost:5000/api/health`
+> [!IMPORTANT]
+> Place RDS in the **same VPC** as EKS. Add a security group rule allowing the EKS node security group to connect on port 5432. Set `DB_SSL=true` in the ConfigMap and append `?sslmode=require` to `DATABASE_URL`.
 
 ---
 
-## 5. Operations & Troubleshooting
+## Verifying the Deployment
 
-### Viewing Logs
 ```bash
-# Stream logs from the application pod
+# Check all resources
+kubectl get all,hpa,ingress,pvc -n algolens
+
+# Stream logs
 kubectl logs -l app.kubernetes.io/name=algolens -n algolens -f
-```
 
-### Troubleshooting Failing Probes
-If a pod shows `CrashLoopBackOff` or `Unhealthy`:
-```bash
-# Inspect pod events and failure reasons
-kubectl describe pod -l app.kubernetes.io/name=algolens -n algolens
-```
-Common causes:
-1. `algolens-secrets` is missing or does not contain `JWT_SECRET`.
-2. `JWT_SECRET` is shorter than 32 characters or uses an example string (server fails startup validation).
-3. The PVC is not bound (check `kubectl get pvc -n algolens`).
+# Get ALB DNS name (use this in Route 53 CNAME)
+kubectl get ingress algolens-ingress -n algolens -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
 
-### Rolling Back a Deployment
-If an updated image contains a regression:
-```bash
-# View rollout history
-kubectl rollout history deployment/algolens-deployment -n algolens
-
-# Undo the rollout to the previous revision
+# Roll back to previous release
 kubectl rollout undo deployment/algolens-deployment -n algolens
 ```
 
-### SQLite Database Backup and Restore
-```bash
-# Backup: Copy the database file from the running pod to your host machine
-POD_NAME=$(kubectl get pods -n algolens -l app.kubernetes.io/name=algolens -o jsonpath="{.items[0].metadata.name}")
+---
 
-kubectl exec -n algolens "${POD_NAME}" -- sqlite3 /data/algolens.db ".backup '/tmp/backup.db'"
-kubectl cp "algolens/${POD_NAME}:/tmp/backup.db" ./algolens-k8s-backup.db
+## Cost Estimate (ap-south-1 / Mumbai)
 
-# Restore: Copy a verified backup into the PVC and trigger graceful restart
-kubectl cp ./algolens-k8s-backup.db "algolens/${POD_NAME}:/data/algolens.db"
-kubectl rollout restart deployment/algolens-deployment -n algolens
-```
+| Resource | Spec | ~Monthly Cost |
+|----------|------|---------------|
+| EKS Cluster | Control plane | \$73 |
+| EC2 Nodes | 2× t3.medium | ~\$30 |
+| RDS PostgreSQL | db.t3.micro, 20GB gp2 | ~\$15 |
+| ALB | per hour + LCU | ~\$20 |
+| ECR | <10 GB storage | ~\$1 |
+| **Total** | | **~\$139/mo** |
+
+> [!TIP]
+> Use **Neon** (serverless Postgres, free tier) instead of RDS to cut ~\$15/mo and eliminate the RDS setup entirely. Just set `DATABASE_URL` to the Neon connection string.
+
+---
+
+## Troubleshooting
+
+| Symptom | Likely Cause | Fix |
+|---------|-------------|-----|
+| Pod `CrashLoopBackOff` | Missing `algolens-secrets` or bad `DATABASE_URL` | `kubectl describe pod -n algolens` |
+| Ingress has no `ADDRESS` | ALB Controller not installed / wrong subnet tags | Check ALB Controller logs in `kube-system` |
+| HPA `<unknown>` metrics | Metrics Server not installed | Apply Metrics Server manifest |
+| `ImagePullBackOff` | ECR image not pushed / wrong region | Check ECR repo and image tag in kustomization |
+| 503 from ALB | Health check path wrong or pod not ready | Verify `/api/health` returns 200 |

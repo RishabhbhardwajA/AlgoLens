@@ -128,3 +128,30 @@ export interface WeakTopicSummary {
   accuracyPercent: number;
   recommendation: string;
 }
+
+export interface CustomTestCaseRecord {
+  id: string;
+  user_id: string;
+  algorithm_id: string;
+  title: string;
+  input_payload: unknown;
+  input_raw: string;
+  adversarial_reason: string;
+  expected_behavior: string;
+  source: "user" | "gemini";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GeminiHistoryRecord {
+  id: string;
+  user_id: string;
+  kind: "tutor" | "edge_cases";
+  algorithm_id: string;
+  step_line: number | null;
+  prompt_query: string;
+  request_context: Record<string, unknown>;
+  response_payload: Record<string, unknown>;
+  source: "gemini" | "deterministic-fallback";
+  created_at: string;
+}

@@ -1,6 +1,12 @@
+import "./setupEnv.js";
 import app from "../src/app.js";
 import http from "node:http";
 import { emailService } from "../src/services/emailService.js";
+import {
+  ensureDatabaseReady,
+  closeDatabase,
+  getDbDriverInfo,
+} from "../src/db/connection.js";
 
 function extractCookieValue(res: Response, cookieName: string): { rawCookieHeader: string; setCookieHeader: string } {
   const getSetCookie = (res.headers as any).getSetCookie;
@@ -20,8 +26,14 @@ function extractCookieValue(res: Response, cookieName: string): { rawCookieHeade
 }
 
 async function runApiTests() {
-  process.env.NODE_ENV = "test";
   console.log("=== STARTING BACKEND HTTP & VALIDATION TESTS ===");
+  await ensureDatabaseReady();
+
+  const dbInfo = getDbDriverInfo();
+  if (!dbInfo.isolated) {
+    throw new Error(`Expected isolated test database driver, got ${dbInfo.driver}`);
+  }
+  console.log(`✓ Isolated test DB active (${dbInfo.driver})`);
 
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(5188, resolve));
@@ -36,6 +48,15 @@ async function runApiTests() {
     }
     if (healthRes.headers.get("x-frame-options") !== "DENY") {
       throw new Error("Missing X-Frame-Options: DENY header!");
+    }
+    if (healthRes.headers.get("referrer-policy") !== "strict-origin-when-cross-origin") {
+      throw new Error("Missing Referrer-Policy header!");
+    }
+    if (!healthRes.headers.get("permissions-policy")?.includes("camera=()")) {
+      throw new Error("Missing Permissions-Policy header!");
+    }
+    if (healthRes.headers.get("cross-origin-opener-policy") !== "same-origin-allow-popups") {
+      throw new Error("Expected COOP same-origin-allow-popups to support OAuth popups!");
     }
     const csp = healthRes.headers.get("content-security-policy");
     if (!csp || !csp.includes("connect-src") || !csp.includes("worker-src")) {
@@ -443,7 +464,7 @@ async function runApiTests() {
       throw new Error("Expected reset token in test-only emailService observer cache");
     }
     const { userRepository } = await import("../src/repositories/userRepository.js");
-    if (userRepository.findPasswordReset(resetToken) !== null) {
+    if ((await userRepository.findPasswordReset(resetToken)) !== null) {
       throw new Error("SECURITY VIOLATION: Raw password reset token must not match plaintext DB column!");
     }
     const resetOkRes = await fetch(`${baseUrl}/auth/reset-password`, {
@@ -690,9 +711,140 @@ async function runApiTests() {
     }
     console.log("✓ 256KB payload cap (413) and Gemini per-user burst limiter (429) verified.");
 
-    console.log("\n🎉 ALL 18 BACKEND HTTP, SECURITY, SEO & AUTH TESTS PASSED!");
+    // 19. JSONB Custom Test Cases CRUD (/api/user/test-cases)
+    console.log("\n[Test 19] Testing Custom Test Cases JSONB CRUD...");
+    const createTcRes = await fetch(`${baseUrl}/user/test-cases`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: freshCookie },
+      body: JSON.stringify({
+        algorithmId: "binary-search",
+        title: "Single Element Found",
+        input: JSON.stringify({ array: [42], target: 42 }),
+        adversarialReason: "Catches left < right boundary bug",
+        expectedBehavior: "Returns index 0",
+        source: "gemini",
+      }),
+    });
+    if (createTcRes.status !== 201) {
+      throw new Error(`Expected 201 creating custom test case, got ${createTcRes.status}`);
+    }
+    const createdTcJson = await createTcRes.json();
+    const tcId = createdTcJson.testCase?.id;
+    if (!tcId) throw new Error("Missing custom test case ID in response");
+
+    const listTcRes = await fetch(`${baseUrl}/user/test-cases?algorithmId=binary-search`, {
+      headers: { Cookie: freshCookie },
+    });
+    const listTcJson = await listTcRes.json();
+    if (!Array.isArray(listTcJson.testCases) || !listTcJson.testCases.some((t: any) => t.id === tcId)) {
+      throw new Error(`Custom test case not persisted: ${JSON.stringify(listTcJson)}`);
+    }
+
+    const delTcRes = await fetch(`${baseUrl}/user/test-cases/${tcId}`, {
+      method: "DELETE",
+      headers: { Cookie: freshCookie },
+    });
+    if (delTcRes.status !== 200) {
+      throw new Error(`Expected 200 deleting custom test case, got ${delTcRes.status}`);
+    }
+    console.log("✓ Custom test cases JSONB create/list/delete verified.");
+
+    // 20. Gemini AI History Persistence (/api/gemini/history)
+    console.log("\n[Test 20] Testing Gemini AI History JSONB Persistence...");
+    const historyRes = await fetch(`${baseUrl}/gemini/history?algorithmId=binary-search`, {
+      headers: { Cookie: freshCookie },
+    });
+    if (historyRes.status !== 200) {
+      throw new Error(`Expected 200 for /gemini/history, got ${historyRes.status}`);
+    }
+    const historyJson = await historyRes.json();
+    if (
+      !Array.isArray(historyJson.history) ||
+      !historyJson.history.some((h: any) => h.kind === "tutor") ||
+      !historyJson.history.some((h: any) => h.kind === "edge_cases")
+    ) {
+      throw new Error(`Expected persisted tutor & edge_cases history in DB: ${JSON.stringify(historyJson)}`);
+    }
+    const firstHistId = historyJson.history[0].id;
+    const delHistRes = await fetch(`${baseUrl}/gemini/history/${firstHistId}`, {
+      method: "DELETE",
+      headers: { Cookie: freshCookie },
+    });
+    if (delHistRes.status !== 200) {
+      throw new Error(`Expected 200 deleting Gemini history entry, got ${delHistRes.status}`);
+    }
+    console.log("✓ Gemini AI history JSONB read/delete & isolated DB verified.");
+
+    // 21. Hardening Regressions: Scoped 10KB Auth vs 256KB Snippet Limits, Zod Strict Keys, Params & Query
+    console.log("\n[Test 21] Testing Scoped 10KB/256KB Body Caps, Strict Zod Keys & Param/Query Validation...");
+    const oversizedAuthRes = await fetch(`${baseUrl}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: "x".repeat(12_000) }),
+    });
+    if (oversizedAuthRes.status !== 413) {
+      throw new Error(`Expected 413 Payload Too Large for >10kb /auth/login body, got ${oversizedAuthRes.status}`);
+    }
+
+    const mediumSnippetRes = await fetch(`${baseUrl}/user/snippets`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: freshCookie },
+      body: JSON.stringify({
+        title: "Large Valid Code Snippet",
+        code: `// ${"a".repeat(15_000)}`,
+        input_data: "[1,2,3]",
+        algorithm_category: "Sorting",
+      }),
+    });
+    if (mediumSnippetRes.status !== 201) {
+      throw new Error(`Expected 201 Created for 15KB /user/snippets payload, got ${mediumSnippetRes.status}`);
+    }
+    const mediumSnippetJson = await mediumSnippetRes.json();
+    if (mediumSnippetJson.snippet?.id) {
+      await fetch(`${baseUrl}/user/snippets/${mediumSnippetJson.snippet.id}`, {
+        method: "DELETE",
+        headers: { Cookie: freshCookie },
+      });
+    }
+
+    const noSqlObjectBypassRes = await fetch(`${baseUrl}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: { $ne: "" } }),
+    });
+    if (noSqlObjectBypassRes.status !== 400) {
+      throw new Error(`Expected 400 rejecting operator object injection, got ${noSqlObjectBypassRes.status}`);
+    }
+
+    const strictKeyRes = await fetch(`${baseUrl}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: "NewPassword123!", unexpectedField: "blocked" }),
+    });
+    if (strictKeyRes.status !== 400) {
+      throw new Error(`Expected 400 rejecting unexpected extra field via Zod strictObject, got ${strictKeyRes.status}`);
+    }
+
+    const badUuidRes = await fetch(`${baseUrl}/user/snippets/not-a-valid-uuid`, {
+      method: "DELETE",
+      headers: { Cookie: freshCookie },
+    });
+    if (badUuidRes.status !== 400) {
+      throw new Error(`Expected 400 for malformed UUID param, got ${badUuidRes.status}`);
+    }
+
+    const badHistoryQueryRes = await fetch(`${baseUrl}/gemini/history?limit=999`, {
+      headers: { Cookie: freshCookie },
+    });
+    if (badHistoryQueryRes.status !== 400) {
+      throw new Error(`Expected 400 for out-of-range query limit, got ${badHistoryQueryRes.status}`);
+    }
+    console.log("✓ Scoped 10KB/256KB caps, strict Zod schemas, operator key blocking & UUID/query checks verified.");
+
+    console.log("\n🎉 ALL 21 BACKEND HTTP, POSTGRESQL, SECURITY, SEO & AUTH TESTS PASSED!");
   } finally {
     server.close();
+    await closeDatabase();
   }
 }
 

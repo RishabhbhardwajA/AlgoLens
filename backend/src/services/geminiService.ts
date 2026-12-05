@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { config } from "../config/env.js";
-import { db } from "../database/database.js";
+import { geminiRepository } from "../repositories/geminiRepository.js";
+import type { GeminiHistoryRecord } from "../types/index.js";
 
 export interface TraceStepSnapshot {
   line: number;
@@ -93,50 +94,6 @@ function setCachedValue<T>(key: string, value: T): void {
     value,
     expiresAt: Date.now() + ttlMs,
   });
-}
-
-function reserveDailyAiQuota(userId?: string): boolean {
-  const globalCap = config.GEMINI_GLOBAL_DAILY_CAP;
-  const userCap = config.GEMINI_USER_DAILY_CAP;
-  if (globalCap <= 0 || (userId && userCap <= 0)) {
-    return false;
-  }
-
-  const day = new Date().toISOString().slice(0, 10);
-  const nowIso = new Date().toISOString();
-  const userScope = userId ? `user:${userId}` : null;
-
-  try {
-    const getCountStmt = db.prepare("SELECT count FROM ai_usage_daily WHERE day = ? AND scope = ?");
-    const upsertStmt = db.prepare(`
-      INSERT INTO ai_usage_daily (day, scope, count, updated_at)
-      VALUES (?, ?, 1, ?)
-      ON CONFLICT(day, scope) DO UPDATE SET
-        count = count + 1,
-        updated_at = excluded.updated_at
-    `);
-
-    const globalRow = getCountStmt.get(day, "global") as { count: number } | undefined;
-    if ((globalRow?.count ?? 0) >= globalCap) {
-      return false;
-    }
-
-    if (userScope) {
-      const userRow = getCountStmt.get(day, userScope) as { count: number } | undefined;
-      if ((userRow?.count ?? 0) >= userCap) {
-        return false;
-      }
-    }
-
-    upsertStmt.run(day, "global", nowIso);
-    if (userScope) {
-      upsertStmt.run(day, userScope, nowIso);
-    }
-    return true;
-  } catch (err) {
-    console.warn("[Gemini Quota Check Warning]:", err);
-    return false;
-  }
 }
 
 /**
@@ -264,7 +221,7 @@ async function callGeminiJson<T>(prompt: string, userId?: string): Promise<T | n
     return null;
   }
 
-  if (!reserveDailyAiQuota(userId)) {
+  if (!(await geminiRepository.reserveDailyQuota(userId, config.GEMINI_GLOBAL_DAILY_CAP, config.GEMINI_USER_DAILY_CAP))) {
     return null;
   }
 
@@ -501,90 +458,165 @@ function runDeduplicated<T>(cacheKey: string, producer: () => Promise<T>): Promi
   return work;
 }
 
+async function persistHistorySafe(params: {
+  userId?: string;
+  kind: "tutor" | "edge_cases";
+  algorithmId: string;
+  stepLine?: number | null;
+  promptQuery?: string;
+  requestContext?: Record<string, unknown>;
+  responsePayload: Record<string, unknown>;
+  source: "gemini" | "deterministic-fallback";
+}): Promise<void> {
+  if (!params.userId) return;
+  try {
+    await geminiRepository.saveHistory({
+      userId: params.userId,
+      kind: params.kind,
+      algorithmId: params.algorithmId,
+      stepLine: params.stepLine ?? null,
+      promptQuery: params.promptQuery,
+      requestContext: params.requestContext,
+      responsePayload: params.responsePayload,
+      source: params.source,
+    });
+  } catch (err) {
+    console.warn("[Gemini History Persist Warning]:", err);
+  }
+}
+
 export const geminiService = {
   async askSocraticTutor(req: SocraticTutorRequest): Promise<SocraticTutorResponse> {
+    let result: SocraticTutorResponse;
+
     if (process.env.NODE_ENV === "test" || !config.GEMINI_ENABLED || !config.GEMINI_API_KEY) {
-      return buildFallbackSocraticHint(req);
-    }
+      result = buildFallbackSocraticHint(req);
+    } else {
+      const cacheKey = `tutor:${sha256Short(
+        JSON.stringify({
+          algorithmId: req.algorithmId,
+          line: req.step.line,
+          fn: req.step.functionName || "",
+          vars: req.step.variables || {},
+          ex: req.step.exception?.type || "",
+          query: (req.userQuery || "").trim().slice(0, 200),
+        })
+      )}`;
 
-    const cacheKey = `tutor:${sha256Short(
-      JSON.stringify({
-        algorithmId: req.algorithmId,
-        line: req.step.line,
-        fn: req.step.functionName || "",
-        vars: req.step.variables || {},
-        ex: req.step.exception?.type || "",
-        query: (req.userQuery || "").trim().slice(0, 200),
-      })
-    )}`;
+      result = await runDeduplicated(cacheKey, async () => {
+        try {
+          const prompt = buildSocraticTutorPrompt(req);
+          const parsed = await callGeminiJson<Omit<SocraticTutorResponse, "source">>(prompt, req.userId);
+          if (
+            !parsed ||
+            typeof parsed.tier1Observation !== "string" ||
+            typeof parsed.tier2GuidingQuestion !== "string"
+          ) {
+            return buildFallbackSocraticHint(req);
+          }
 
-    return runDeduplicated(cacheKey, async () => {
-      try {
-        const prompt = buildSocraticTutorPrompt(req);
-        const parsed = await callGeminiJson<Omit<SocraticTutorResponse, "source">>(prompt, req.userId);
-        if (
-          !parsed ||
-          typeof parsed.tier1Observation !== "string" ||
-          typeof parsed.tier2GuidingQuestion !== "string"
-        ) {
+          const resolved: SocraticTutorResponse = {
+            concept: String(parsed.concept || "Algorithm Execution Analysis").slice(0, 120),
+            tier1Observation: parsed.tier1Observation.slice(0, 700),
+            tier2GuidingQuestion: parsed.tier2GuidingQuestion.slice(0, 700),
+            tier3ActionHint: String(
+              parsed.tier3ActionHint || "Step forward and observe the invariant."
+            ).slice(0, 700),
+            source: "gemini",
+          };
+          setCachedValue(cacheKey, resolved);
+          return resolved;
+        } catch {
           return buildFallbackSocraticHint(req);
         }
+      });
+    }
 
-        const result: SocraticTutorResponse = {
-          concept: String(parsed.concept || "Algorithm Execution Analysis").slice(0, 120),
-          tier1Observation: parsed.tier1Observation.slice(0, 700),
-          tier2GuidingQuestion: parsed.tier2GuidingQuestion.slice(0, 700),
-          tier3ActionHint: String(
-            parsed.tier3ActionHint || "Step forward and observe the invariant."
-          ).slice(0, 700),
-          source: "gemini",
-        };
-        setCachedValue(cacheKey, result);
-        return result;
-      } catch {
-        // Fail safe to trace-grounded deterministic tutor when offline/throttled
-        return buildFallbackSocraticHint(req);
-      }
+    await persistHistorySafe({
+      userId: req.userId,
+      kind: "tutor",
+      algorithmId: req.algorithmId,
+      stepLine: req.step.line,
+      promptQuery: (req.userQuery || "").slice(0, 400),
+      requestContext: {
+        functionName: req.step.functionName || "main",
+        eventType: req.step.event?.type || "STEP",
+        variables: req.step.variables || {},
+        exception: req.step.exception || null,
+      },
+      responsePayload: result as unknown as Record<string, unknown>,
+      source: result.source,
     });
+
+    return result;
   },
 
   async generateAdversarialEdgeCases(req: EdgeCaseRequest): Promise<EdgeCaseResponse> {
+    let result: EdgeCaseResponse;
+
     if (process.env.NODE_ENV === "test" || !config.GEMINI_ENABLED || !config.GEMINI_API_KEY) {
-      return buildFallbackEdgeCases(req);
-    }
+      result = buildFallbackEdgeCases(req);
+    } else {
+      const cacheKey = `edge:${sha256Short(
+        JSON.stringify({
+          algorithmId: req.algorithmId,
+          category: req.algorithmCategory || "",
+          defaultInput: (req.defaultInput || "").slice(0, 400),
+          codeHash: sha256Short((req.code || "").slice(0, 1200)),
+        })
+      )}`;
 
-    const cacheKey = `edge:${sha256Short(
-      JSON.stringify({
-        algorithmId: req.algorithmId,
-        category: req.algorithmCategory || "",
-        defaultInput: (req.defaultInput || "").slice(0, 400),
-        codeHash: sha256Short((req.code || "").slice(0, 1200)),
-      })
-    )}`;
+      result = await runDeduplicated(cacheKey, async () => {
+        try {
+          const prompt = buildEdgeCasePrompt(req);
+          const parsed = await callGeminiJson<{ cases?: AdversarialEdgeCase[] }>(prompt, req.userId);
+          if (!parsed || !Array.isArray(parsed.cases) || parsed.cases.length === 0) {
+            return buildFallbackEdgeCases(req);
+          }
 
-    return runDeduplicated(cacheKey, async () => {
-      try {
-        const prompt = buildEdgeCasePrompt(req);
-        const parsed = await callGeminiJson<{ cases?: AdversarialEdgeCase[] }>(prompt, req.userId);
-        if (!parsed || !Array.isArray(parsed.cases) || parsed.cases.length === 0) {
+          const resolved: EdgeCaseResponse = {
+            cases: parsed.cases.slice(0, 4).map((c, idx) => ({
+              id: String(c.id || `edge-${idx + 1}`).slice(0, 60),
+              title: String(c.title || `Edge Case ${idx + 1}`).slice(0, 100),
+              input: (typeof c.input === "string" ? c.input : JSON.stringify(c.input)).slice(0, 600),
+              adversarialReason: String(c.adversarialReason || "Tests boundary invariant.").slice(0, 300),
+              expectedBehavior: String(c.expectedBehavior || "Should terminate accurately.").slice(0, 300),
+            })),
+            source: "gemini",
+          };
+          setCachedValue(cacheKey, resolved);
+          return resolved;
+        } catch {
           return buildFallbackEdgeCases(req);
         }
+      });
+    }
 
-        const result: EdgeCaseResponse = {
-          cases: parsed.cases.slice(0, 4).map((c, idx) => ({
-            id: String(c.id || `edge-${idx + 1}`).slice(0, 60),
-            title: String(c.title || `Edge Case ${idx + 1}`).slice(0, 100),
-            input: (typeof c.input === "string" ? c.input : JSON.stringify(c.input)).slice(0, 600),
-            adversarialReason: String(c.adversarialReason || "Tests boundary invariant.").slice(0, 300),
-            expectedBehavior: String(c.expectedBehavior || "Should terminate accurately.").slice(0, 300),
-          })),
-          source: "gemini",
-        };
-        setCachedValue(cacheKey, result);
-        return result;
-      } catch {
-        return buildFallbackEdgeCases(req);
-      }
+    await persistHistorySafe({
+      userId: req.userId,
+      kind: "edge_cases",
+      algorithmId: req.algorithmId,
+      stepLine: null,
+      promptQuery: req.algorithmCategory || "",
+      requestContext: {
+        algorithmCategory: req.algorithmCategory || "",
+        defaultInput: (req.defaultInput || "").slice(0, 400),
+      },
+      responsePayload: result as unknown as Record<string, unknown>,
+      source: result.source,
     });
+
+    return result;
+  },
+
+  async getHistory(
+    userId: string,
+    options?: { algorithmId?: string; kind?: "tutor" | "edge_cases"; limit?: number }
+  ): Promise<GeminiHistoryRecord[]> {
+    return geminiRepository.getHistory(userId, options);
+  },
+
+  async deleteHistory(userId: string, id: string): Promise<boolean> {
+    return geminiRepository.deleteHistory(userId, id);
   },
 };

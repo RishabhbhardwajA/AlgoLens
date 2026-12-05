@@ -37,13 +37,13 @@ export const executionController = {
         return sendError(res, "Unsupported Language", `Language '${language}' is not supported.`, 400);
       }
 
-      const boundedCpuLimit = Math.min(
-        typeof cpuTimeLimitSec === "number" ? cpuTimeLimitSec : 5,
-        5
+      const boundedCpuLimit = Math.max(
+        0.1,
+        Math.min(typeof cpuTimeLimitSec === "number" ? cpuTimeLimitSec : 5, 5)
       );
-      const boundedMemory = Math.min(
-        typeof memoryLimitKb === "number" ? memoryLimitKb : 64000,
-        128000
+      const boundedMemory = Math.max(
+        1024,
+        Math.min(typeof memoryLimitKb === "number" ? memoryLimitKb : 64000, 128000)
       );
 
       const result = await executionService.runCode({
@@ -68,8 +68,8 @@ export const executionController = {
         return sendError(res, "Unsupported Language", `Language '${language}' is not recognized.`, 400);
       }
 
-      const boundedSteps = Math.min(typeof maxSteps === "number" ? maxSteps : 500, 2000);
-      const boundedTimeout = Math.min(typeof timeoutMs === "number" ? timeoutMs : 6000, 10000);
+      const boundedSteps = Math.max(1, Math.min(typeof maxSteps === "number" ? maxSteps : 500, 2000));
+      const boundedTimeout = Math.max(100, Math.min(typeof timeoutMs === "number" ? timeoutMs : 6000, 10000));
 
       const traceResult = await executionService.traceCode({
         language: langConfig.language,

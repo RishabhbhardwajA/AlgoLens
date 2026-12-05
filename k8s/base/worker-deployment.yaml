@@ -34,8 +34,9 @@ spec:
 
       containers:
         - name: java-worker
-          image: algolens-java-worker:local
-          imagePullPolicy: IfNotPresent
+          # Image is overridden by kustomization.yaml (ECR tag injected by CI/CD)
+          image: algolens-java-worker:latest
+          imagePullPolicy: Always
 
           securityContext:
             allowPrivilegeEscalation: false

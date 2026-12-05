@@ -6,14 +6,21 @@ namespace: algolens
 resources:
   - namespace.yaml
   - configmap.yaml
-  - pvc.yaml
   - deployment.yaml
   - service.yaml
   - worker-deployment.yaml
   - worker-service.yaml
   - networkpolicy.yaml
+  - hpa.yaml
+  - ingress.yaml
 
+# Image tags are overridden by CI/CD pipeline (GitHub Actions -> ECR).
+# Replace <AWS_ACCOUNT_ID> and <AWS_REGION> with your actual values.
+# Example: 123456789012.dkr.ecr.ap-south-1.amazonaws.com
 images:
   - name: algolens
-    newName: algolens
-    newTag: local
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/algolens
+    newTag: latest
+  - name: algolens-java-worker
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/algolens-worker
+    newTag: latest

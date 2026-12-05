@@ -16,7 +16,7 @@ passport.use(
     },
     async (email, password, done) => {
       try {
-        const user = userRepository.findUserByEmail(email);
+        const user = await userRepository.findUserByEmail(email);
         if (!user) {
           return done(null, false, { message: "Invalid email or password." });
         }
@@ -59,7 +59,7 @@ passport.use(
     },
     async (jwtPayload: { id: string }, done) => {
       try {
-        const user = userRepository.findUserById(jwtPayload.id);
+        const user = await userRepository.findUserById(jwtPayload.id);
         if (!user) {
           return done(null, false);
         }

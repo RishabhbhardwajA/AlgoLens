@@ -8,16 +8,17 @@ metadata:
     app.kubernetes.io/component: web-api
 spec:
   # =========================================================================
-  # ARCHITECTURAL SCALING CONSTRAINT:
-  # Exactly 1 replica is used because AlgoLens operates an embedded SQLite
-  # database with WAL journal mode. SQLite uses POSIX file advisory locks and
-  # cannot coordinate concurrent write transactions across multiple distributed
-  # Pods. Scaling beyond 1 replica requires migrating to a networked database
-  # (e.g., PostgreSQL).
+  # SCALING: AlgoLens uses PostgreSQL (RDS / Neon) — stateless API pods.
+  # You can safely scale replicas horizontally once DATABASE_URL points to
+  # an external Postgres instance. Start with 2 replicas for HA; use HPA for
+  # auto-scaling (see hpa.yaml).
   # =========================================================================
-  replicas: 1
+  replicas: 2
   strategy:
-    type: Recreate # Ensures old pod terminates before new pod attaches to the PVC
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app.kubernetes.io/name: algolens
@@ -40,8 +41,9 @@ spec:
 
       containers:
         - name: algolens
-          image: algolens:local
-          imagePullPolicy: IfNotPresent
+          # Image is overridden by kustomization.yaml (ECR tag injected by CI/CD)
+          image: algolens:latest
+          imagePullPolicy: Always
 
           # Container-level hardening: drop all Linux capabilities and prevent privilege escalation
           securityContext:
@@ -77,15 +79,62 @@ spec:
                 secretKeyRef:
                   name: algolens-secrets
                   key: JWT_SECRET
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: algolens-secrets
+                  key: DATABASE_URL
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: algolens-secrets
+                  key: GEMINI_API_KEY
+                  optional: true
+            - name: GOOGLE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: algolens-secrets
+                  key: GOOGLE_CLIENT_ID
+                  optional: true
+            - name: GOOGLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: algolens-secrets
+                  key: GOOGLE_CLIENT_SECRET
+                  optional: true
+            - name: GOOGLE_REDIRECT_URI
+              valueFrom:
+                secretKeyRef:
+                  name: algolens-secrets
+                  key: GOOGLE_REDIRECT_URI
+                  optional: true
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: algolens-secrets
+                  key: SMTP_HOST
+                  optional: true
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  name: algolens-secrets
+                  key: SMTP_USER
+                  optional: true
+            - name: SMTP_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: algolens-secrets
+                  key: SMTP_PASS
+                  optional: true
 
-          # Startup Probe: verifies application successfully boots before activating readiness
+          # Startup Probe: gives up to 60s for cold start (DB migration + pool init)
           startupProbe:
             httpGet:
               path: /api/health
               port: http
-            initialDelaySeconds: 2
+            initialDelaySeconds: 5
             periodSeconds: 5
-            failureThreshold: 6
+            failureThreshold: 12
 
           # Readiness Probe: controls when traffic is routed via the Service
           readinessProbe:
@@ -106,16 +155,10 @@ spec:
             failureThreshold: 3
 
           volumeMounts:
-            # Persistent SQLite database mount
-            - name: data-volume
-              mountPath: /data
             # Writable temporary directory required for readOnlyRootFilesystem
             - name: tmp-volume
               mountPath: /tmp
 
       volumes:
-        - name: data-volume
-          persistentVolumeClaim:
-            claimName: algolens-data-pvc
         - name: tmp-volume
           emptyDir: {}

@@ -1,60 +1,48 @@
 import app from "./app.js";
-import { db, cleanupExpiredAuthRecords } from "./database/database.js";
+import {
+  ensureDatabaseReady,
+  closeDatabase,
+  cleanupExpiredAuthRecords,
+  getDbDriverInfo,
+} from "./db/connection.js";
 import { validateEnvironment } from "./config/env.js";
 
 // Validate environment configuration (rejects missing/weak/example JWT_SECRET in production)
 const config = validateEnvironment();
 const PORT = config.PORT;
 
-// Clean expired transient DB rows on boot and periodically without keeping event loop alive
-cleanupExpiredAuthRecords();
-const dbCleanupTimer = setInterval(cleanupExpiredAuthRecords, 6 * 60 * 60 * 1000);
-dbCleanupTimer.unref();
-
-const server = app.listen(PORT, () => {
-  console.log(`🚀 AlgoLens Backend Server running on http://localhost:${PORT}`);
-  console.log(`🔒 Authentication & User API active at http://localhost:${PORT}/api/auth`);
-});
-
-// Slowloris & hung-connection protection
-server.keepAliveTimeout = 5000;
-server.headersTimeout = 15000;
-server.requestTimeout = 30000;
-
-server.on("error", (err: NodeJS.ErrnoException) => {
-  if (err.code === "EADDRINUSE") {
-    console.error(`❌ Port ${PORT} is already in use. Exiting cleanly.`);
-  } else {
-    console.error("❌ HTTP server fatal error:", err);
-  }
-  process.exit(1);
-});
-
+let server: ReturnType<typeof app.listen> | null = null;
+let dbCleanupTimer: NodeJS.Timeout | null = null;
 let shuttingDown = false;
 
-// Graceful shutdown handling for container runtimes (Docker, Kubernetes)
 function gracefulShutdown(signal: string, exitCode = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
-  clearInterval(dbCleanupTimer);
+  if (dbCleanupTimer) {
+    clearInterval(dbCleanupTimer);
+    dbCleanupTimer = null;
+  }
   console.log(`\n🛑 Received ${signal}. Starting graceful shutdown...`);
 
-  // Stop accepting new connections
-  server.close(() => {
-    console.log("🔌 HTTP server closed.");
-
+  const finalize = async () => {
     try {
-      // Flush WAL journal to main SQLite database and close handle
-      db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
-      db.close();
-      console.log("💾 SQLite database checkpointed and closed cleanly.");
+      await closeDatabase();
+      console.log("🐘 PostgreSQL connection pool closed cleanly.");
     } catch (err) {
-      console.error("Error closing SQLite database during shutdown:", err);
+      console.error("Error closing PostgreSQL database during shutdown:", err);
     }
-
     console.log("✅ Graceful shutdown completed.");
     process.exit(exitCode);
-  });
+  };
+
+  if (server) {
+    server.close(() => {
+      console.log("🔌 HTTP server closed.");
+      void finalize();
+    });
+  } else {
+    void finalize();
+  }
 
   // Force shutdown if requests do not terminate within 10 seconds
   setTimeout(() => {
@@ -74,3 +62,39 @@ process.on("uncaughtException", (err) => {
 
 process.on("SIGTERM", () => gracefulShutdown("SIGTERM", 0));
 process.on("SIGINT", () => gracefulShutdown("SIGINT", 0));
+
+async function bootstrap() {
+  await ensureDatabaseReady();
+  const dbInfo = getDbDriverInfo();
+
+  await cleanupExpiredAuthRecords();
+  dbCleanupTimer = setInterval(() => {
+    void cleanupExpiredAuthRecords();
+  }, 6 * 60 * 60 * 1000);
+  dbCleanupTimer.unref();
+
+  server = app.listen(PORT, () => {
+    console.log(`🚀 AlgoLens Backend Server running on http://localhost:${PORT}`);
+    console.log(`🐘 Database initialized cleanly (driver: ${dbInfo.driver})`);
+    console.log(`🔒 Authentication & User API active at http://localhost:${PORT}/api/auth`);
+  });
+
+  // Slowloris & hung-connection protection
+  server.keepAliveTimeout = 5000;
+  server.headersTimeout = 15000;
+  server.requestTimeout = 30000;
+
+  server.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EADDRINUSE") {
+      console.error(`❌ Port ${PORT} is already in use. Exiting cleanly.`);
+    } else {
+      console.error("❌ HTTP server fatal error:", err);
+    }
+    gracefulShutdown("serverError", 1);
+  });
+}
+
+bootstrap().catch((err) => {
+  console.error("❌ Failed to initialize AlgoLens backend:", err);
+  process.exit(1);
+});

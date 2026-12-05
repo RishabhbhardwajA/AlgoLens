@@ -1,6 +1,7 @@
 # Git metadata
 .git
 .gitignore
+.gitattributes
 
 # Dependencies (installed fresh in Docker builder stage)
 node_modules/
@@ -20,13 +21,20 @@ backend/dist/
 .env.production
 !.env.example
 
-# SQLite Database & Backups (NEVER bake live databases into container layers; mount via volume)
+# PGlite dev database & SQLite files (never bake live databases into image)
 *.db
 *.db-wal
 *.db-shm
 *.db.backup
-backend/data/*.db*
+backend/data/
 backend/src/database/*.db*
+
+# Kubernetes manifests, scripts, docs — not needed inside the container
+k8s/
+scripts/
+*.md
+DESIGN.md
+README.md
 
 # IDE & Tooling Caches
 .vscode/
@@ -38,3 +46,10 @@ backend/src/database/*.db*
 # OS files
 .DS_Store
 Thumbs.db
+
+# Test files — not needed in production image
+frontend/tests/
+backend/tests/
+
+# GitHub Actions
+.github/

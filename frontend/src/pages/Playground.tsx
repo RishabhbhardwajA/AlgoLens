@@ -372,42 +372,38 @@ export default function Playground() {
           <div className="flex items-center p-1 rounded-full glass-capsule-track text-xs font-semibold">
             <button
               onClick={() => handleLanguageChange("java")}
-              className={`px-3 py-1 rounded-full transition-all text-xs flex items-center gap-1.5 cursor-pointer ${
-                selectedLanguage === "java"
-                  ? "glass-capsule-active font-bold"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`px-3 py-1 rounded-full transition-all text-xs flex items-center gap-1.5 cursor-pointer ${selectedLanguage === "java"
+                ? "glass-capsule-active font-bold"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               <span>Java</span>
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Trace Supported" />
             </button>
             <button
               onClick={() => handleLanguageChange("python")}
-              className={`px-3 py-1 rounded-full transition-all text-xs cursor-pointer ${
-                selectedLanguage === "python"
-                  ? "glass-capsule-active font-bold"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`px-3 py-1 rounded-full transition-all text-xs cursor-pointer ${selectedLanguage === "python"
+                ? "glass-capsule-active font-bold"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               Python
             </button>
             <button
               onClick={() => handleLanguageChange("cpp")}
-              className={`px-3 py-1 rounded-full transition-all text-xs cursor-pointer ${
-                selectedLanguage === "cpp"
-                  ? "glass-capsule-active font-bold"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`px-3 py-1 rounded-full transition-all text-xs cursor-pointer ${selectedLanguage === "cpp"
+                ? "glass-capsule-active font-bold"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               C++
             </button>
             <button
               onClick={() => handleLanguageChange("javascript")}
-              className={`px-3 py-1 rounded-full transition-all text-xs cursor-pointer ${
-                selectedLanguage === "javascript"
-                  ? "glass-capsule-active font-bold"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`px-3 py-1 rounded-full transition-all text-xs cursor-pointer ${selectedLanguage === "javascript"
+                ? "glass-capsule-active font-bold"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               JavaScript
             </button>
@@ -419,11 +415,10 @@ export default function Playground() {
               <button
                 key={key}
                 onClick={() => handleSelectPreset(key)}
-                className={`px-2.5 py-1 rounded-full transition-all font-medium text-xs cursor-pointer ${
-                  selectedPresetKey === key
-                    ? "glass-capsule-active font-semibold"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                className={`px-2.5 py-1 rounded-full transition-all font-medium text-xs cursor-pointer ${selectedPresetKey === key
+                  ? "glass-capsule-active font-semibold"
+                  : "text-slate-600 hover:text-slate-900"
+                  }`}
               >
                 {item.name}
               </button>
@@ -434,11 +429,10 @@ export default function Playground() {
           <button
             onClick={handleSaveSnippet}
             disabled={isSaving}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border backdrop-blur-md transition-all cursor-pointer ${
-              saveSuccess
-                ? "bg-emerald-50/90 text-emerald-700 border-emerald-300/80 shadow-xs"
-                : "bg-white/75 hover:bg-white text-slate-700 border-white/90 ring-1 ring-slate-200/70"
-            }`}
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border backdrop-blur-md transition-all cursor-pointer ${saveSuccess
+              ? "bg-emerald-50/90 text-emerald-700 border-emerald-300/80 shadow-xs"
+              : "bg-white/75 hover:bg-white text-slate-700 border-white/90 ring-1 ring-slate-200/70"
+              }`}
           >
             {saveSuccess ? (
               <>
@@ -490,11 +484,10 @@ export default function Playground() {
               requireAuthAction("Run Debugger Trace & Visualize", () => handleTrace())
             }
             disabled={isTracing || isRunning || (!currentCapability.supportsTrace && selectedLanguage !== "javascript")}
-            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold shadow-md transition-all cursor-pointer ${
-              currentCapability.supportsTrace || selectedLanguage === "javascript"
-                ? "bg-gradient-to-r from-[#4648D4] to-[#6366F1] hover:opacity-95 text-white shadow-indigo-600/25"
-                : "bg-slate-200/80 text-slate-400 cursor-not-allowed shadow-none"
-            }`}
+            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold shadow-md transition-all cursor-pointer ${currentCapability.supportsTrace || selectedLanguage === "javascript"
+              ? "bg-gradient-to-r from-[#4648D4] to-[#6366F1] hover:opacity-95 text-white shadow-indigo-600/25"
+              : "bg-slate-200/80 text-slate-400 cursor-not-allowed shadow-none"
+              }`}
             title={
               currentCapability.supportsTrace || selectedLanguage === "javascript"
                 ? "Capture real debugger execution events and visualize in AlgoLens"
@@ -552,29 +545,26 @@ export default function Playground() {
               <div className="flex items-center p-0.5 rounded-full glass-capsule-track gap-0.5">
                 <button
                   onClick={() => setActiveTab("code")}
-                  className={`text-xs font-semibold px-3 py-1 rounded-full transition-all cursor-pointer ${
-                    activeTab === "code"
-                      ? "glass-capsule-active font-bold"
-                      : "text-slate-500 hover:text-slate-800"
-                  }`}
+                  className={`text-xs font-semibold px-3 py-1 rounded-full transition-all cursor-pointer ${activeTab === "code"
+                    ? "glass-capsule-active font-bold"
+                    : "text-slate-500 hover:text-slate-800"
+                    }`}
                 >
                   Source Editor
                 </button>
                 <button
                   onClick={() => setActiveTab("terminal")}
-                  className={`text-xs font-semibold px-3 py-1 rounded-full transition-all flex items-center gap-1.5 cursor-pointer ${
-                    activeTab === "terminal"
-                      ? "glass-capsule-active font-bold"
-                      : "text-slate-500 hover:text-slate-800"
-                  }`}
+                  className={`text-xs font-semibold px-3 py-1 rounded-full transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === "terminal"
+                    ? "glass-capsule-active font-bold"
+                    : "text-slate-500 hover:text-slate-800"
+                    }`}
                 >
                   <Terminal className="w-3 h-3" />
                   <span>Run Output</span>
                   {executionResult && (
                     <span
-                      className={`w-2 h-2 rounded-full ${
-                        executionResult.status === "SUCCESS" ? "bg-emerald-500" : "bg-rose-500"
-                      }`}
+                      className={`w-2 h-2 rounded-full ${executionResult.status === "SUCCESS" ? "bg-emerald-500" : "bg-rose-500"
+                        }`}
                     />
                   )}
                 </button>
@@ -600,11 +590,10 @@ export default function Playground() {
                     return (
                       <div
                         key={lNum}
-                        className={`transition-colors ${
-                          isActive
-                            ? "bg-indigo-600 text-white font-bold rounded-l-full px-1 -mr-2 pr-3"
-                            : ""
-                        }`}
+                        className={`transition-colors ${isActive
+                          ? "bg-indigo-600 text-white font-bold rounded-l-full px-1 -mr-2 pr-3"
+                          : ""
+                          }`}
                       >
                         {lNum}
                       </div>
@@ -629,11 +618,10 @@ export default function Playground() {
                     <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                       <div className="flex items-center gap-2">
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                            executionResult.status === "SUCCESS"
-                              ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
-                              : "bg-rose-950 text-rose-300 border border-rose-800"
-                          }`}
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${executionResult.status === "SUCCESS"
+                            ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
+                            : "bg-rose-950 text-rose-300 border border-rose-800"
+                            }`}
                         >
                           Status: {executionResult.status}
                         </span>
@@ -712,21 +700,19 @@ export default function Playground() {
               <div className="flex items-center p-0.5 rounded-full glass-capsule-track gap-0.5">
                 <button
                   onClick={() => setActiveRightTab("visualizer")}
-                  className={`text-xs font-bold px-3 py-1 rounded-full transition-all cursor-pointer ${
-                    activeRightTab === "visualizer"
-                      ? "glass-capsule-active"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`text-xs font-bold px-3 py-1 rounded-full transition-all cursor-pointer ${activeRightTab === "visualizer"
+                    ? "glass-capsule-active"
+                    : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   Array Visualizer
                 </button>
                 <button
                   onClick={() => setActiveRightTab("panels")}
-                  className={`text-xs font-bold px-3 py-1 rounded-full transition-all flex items-center gap-1 cursor-pointer ${
-                    activeRightTab === "panels"
-                      ? "glass-capsule-active"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`text-xs font-bold px-3 py-1 rounded-full transition-all flex items-center gap-1 cursor-pointer ${activeRightTab === "panels"
+                    ? "glass-capsule-active"
+                    : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   <Layers className="w-3 h-3" />
                   <span>Call Stack & Variables</span>

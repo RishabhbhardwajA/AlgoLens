@@ -59,7 +59,7 @@ export const authService = {
     password: string;
   }): Promise<{ requiresOtp: boolean; email: string; cooldownSeconds: number; message: string }> {
     const cleanEmail = params.email.trim().toLowerCase();
-    const existing = userRepository.findUserByEmail(cleanEmail);
+    const existing = await userRepository.findUserByEmail(cleanEmail);
 
     if (existing && (existing.password_hash !== null || existing.auth_provider === "local" || existing.auth_provider === "both")) {
       throw new AuthServiceError(
@@ -68,7 +68,7 @@ export const authService = {
       );
     }
 
-    const activeOtp = userRepository.findActiveOtp(cleanEmail);
+    const activeOtp = await userRepository.findActiveOtp(cleanEmail);
     if (activeOtp) {
       const elapsedMs = Date.now() - new Date(activeOtp.last_sent_at).getTime();
       if (elapsedMs < OTP_COOLDOWN_MS) {
@@ -85,7 +85,7 @@ export const authService = {
     const otpHash = hashOtp(cleanEmail, otpCode);
     const expiresAt = new Date(Date.now() + OTP_TTL_MS).toISOString();
 
-    userRepository.upsertOtpVerification({
+    await userRepository.upsertOtpVerification({
       email: cleanEmail,
       pending_name: params.name.trim(),
       pending_password_hash: passwordHash,
@@ -117,7 +117,7 @@ export const authService = {
     otp: string;
   }): Promise<{ token: string; user: SanitizedUser }> {
     const cleanEmail = params.email.trim().toLowerCase();
-    const record = userRepository.findActiveOtp(cleanEmail);
+    const record = await userRepository.findActiveOtp(cleanEmail);
 
     if (!record) {
       throw new AuthServiceError(
@@ -127,7 +127,7 @@ export const authService = {
     }
 
     if (record.attempts >= OTP_MAX_ATTEMPTS) {
-      userRepository.deleteOtpForEmail(cleanEmail);
+      await userRepository.deleteOtpForEmail(cleanEmail);
       throw new AuthServiceError(
         "Too many failed verification attempts. Please request a new code.",
         429
@@ -141,9 +141,9 @@ export const authService = {
     );
 
     if (!matches) {
-      const nextAttempts = userRepository.incrementOtpAttempt(record.id);
+      const nextAttempts = await userRepository.incrementOtpAttempt(record.id);
       if (nextAttempts >= OTP_MAX_ATTEMPTS) {
-        userRepository.deleteOtpForEmail(cleanEmail);
+        await userRepository.deleteOtpForEmail(cleanEmail);
         throw new AuthServiceError(
           "Too many failed verification attempts (max 5). Please register or request a new code.",
           429
@@ -156,29 +156,15 @@ export const authService = {
       );
     }
 
-    // Complete registration or link local password if user previously signed up via Google
-    const existing = userRepository.findUserByEmail(cleanEmail);
-    let userRecord;
-    if (existing) {
-      userRecord = userRepository.linkLocalPasswordToUser(
-        existing.id,
-        record.pending_name,
-        record.pending_password_hash
-      );
-    } else {
-      userRecord = userRepository.createUser({
-        name: record.pending_name,
-        email: cleanEmail,
-        password_hash: record.pending_password_hash,
-        is_email_verified: true,
-        auth_provider: "local",
-      });
-    }
-
-    userRepository.deleteOtpForEmail(cleanEmail);
+    // Complete registration & consume OTP inside a single ACID transaction
+    const userRecord = await userRepository.finalizeVerifiedSignup({
+      email: cleanEmail,
+      name: record.pending_name,
+      passwordHash: record.pending_password_hash,
+    });
 
     if (!userRecord) {
-      throw new AuthServiceError("Failed to finalize verified user account.", 500);
+      throw new AuthServiceError("Verification code was already consumed or expired.", 400);
     }
 
     const sanitized = sanitizeUser(userRecord);
@@ -191,7 +177,7 @@ export const authService = {
    */
   async resendOtp(email: string): Promise<{ cooldownSeconds: number; message: string }> {
     const cleanEmail = email.trim().toLowerCase();
-    const record = userRepository.findActiveOtp(cleanEmail);
+    const record = await userRepository.findActiveOtp(cleanEmail);
     if (!record) {
       throw new AuthServiceError(
         "No active signup session found for this email. Please submit the signup form again.",
@@ -212,7 +198,7 @@ export const authService = {
     const otpHash = hashOtp(cleanEmail, otpCode);
     const expiresAt = new Date(Date.now() + OTP_TTL_MS).toISOString();
 
-    userRepository.upsertOtpVerification({
+    await userRepository.upsertOtpVerification({
       email: cleanEmail,
       pending_name: record.pending_name,
       pending_password_hash: record.pending_password_hash,
@@ -397,17 +383,17 @@ export const authService = {
    * Automatically links a verified Google identity onto an existing local account (or creates a new one)
    * without causing duplicate-key errors. Bypasses OTP because Google has already verified the email.
    */
-  findOrLinkGoogleAccount(params: {
+  async findOrLinkGoogleAccount(params: {
     googleId: string;
     email: string;
     name: string;
     avatarUrl?: string;
-  }): { token: string; user: SanitizedUser } {
+  }): Promise<{ token: string; user: SanitizedUser }> {
     const cleanEmail = params.email.trim().toLowerCase();
 
-    let existing = userRepository.findUserByGoogleId(params.googleId);
+    let existing = await userRepository.findUserByGoogleId(params.googleId);
     if (!existing) {
-      existing = userRepository.findUserByEmail(cleanEmail);
+      existing = await userRepository.findUserByEmail(cleanEmail);
       if (existing?.google_id && existing.google_id !== params.googleId) {
         throw new AuthServiceError(
           "This email address is already linked to a different Google account.",
@@ -419,9 +405,13 @@ export const authService = {
 
     let finalRecord;
     if (existing) {
-      finalRecord = userRepository.linkGoogleToUser(existing.id, params.googleId, params.avatarUrl);
+      finalRecord = await userRepository.linkGoogleToUser(
+        existing.id,
+        params.googleId,
+        params.avatarUrl
+      );
     } else {
-      finalRecord = userRepository.createUser({
+      finalRecord = await userRepository.createUser({
         name: params.name.trim(),
         email: cleanEmail,
         password_hash: null,
@@ -445,25 +435,16 @@ export const authService = {
     return { token, user: sanitized };
   },
 
-  getUserSummary(userId: string): { stats: UserStats } {
-    const bookmarks = userRepository.getBookmarks(userId);
-    const progress = userRepository.getProgress(userId);
-    const snippets = userRepository.getSnippets(userId);
-
-    const completedCount = progress.filter((p) => p.completed === 1).length;
-
-    return {
-      stats: {
-        bookmarksCount: bookmarks.length,
-        completedCount,
-        snippetsCount: snippets.length,
-        quizzesAttempted: progress.filter((p) => p.quiz_score > 0).length,
-      },
-    };
+  async getUserSummary(userId: string): Promise<{ stats: UserStats }> {
+    const stats = await userRepository.getUserSummaryStats(userId);
+    return { stats };
   },
 
-  updateProfile(userId: string, updates: { name?: string; bio?: string; avatar_url?: string }): SanitizedUser {
-    const updated = userRepository.updateProfile(userId, updates);
+  async updateProfile(
+    userId: string,
+    updates: { name?: string; bio?: string; avatar_url?: string }
+  ): Promise<SanitizedUser> {
+    const updated = await userRepository.updateProfile(userId, updates);
     if (!updated) {
       throw new AuthServiceError("User not found.", 404);
     }
@@ -471,7 +452,7 @@ export const authService = {
   },
 
   async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
-    const user = userRepository.findUserById(userId);
+    const user = await userRepository.findUserById(userId);
     if (!user) {
       throw new AuthServiceError("User not found.", 404);
     }
@@ -489,19 +470,18 @@ export const authService = {
     }
 
     const password_hash = await bcrypt.hash(newPassword, 10);
-    userRepository.updatePassword(userId, password_hash);
+    await userRepository.updatePassword(userId, password_hash);
   },
 
   async forgotPassword(email: string): Promise<{ message: string }> {
     const message =
       "If an account with this email exists, a password reset token has been sent.";
-    const user = userRepository.findUserByEmail(email.trim().toLowerCase());
+    const user = await userRepository.findUserByEmail(email.trim().toLowerCase());
     if (user) {
       const token = crypto.randomBytes(32).toString("hex");
       const tokenHash = hashResetToken(token);
-      const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-      userRepository.invalidateUserPasswordResets(user.id);
-      userRepository.createPasswordReset(user.id, tokenHash, expiresAt);
+      const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+      await userRepository.invalidateAndCreatePasswordReset(user.id, tokenHash, expiresAt);
 
       await emailService.sendPasswordResetEmail({
         to: user.email,
@@ -515,7 +495,7 @@ export const authService = {
   },
 
   async resetPassword(token: string, newPassword: string): Promise<void> {
-    const resetRecord = userRepository.findPasswordReset(hashResetToken(token));
+    const resetRecord = await userRepository.findPasswordReset(hashResetToken(token));
     if (!resetRecord) {
       throw new AuthServiceError("This password reset token is invalid or has already been used.", 400);
     }
@@ -525,7 +505,7 @@ export const authService = {
     }
 
     const password_hash = await bcrypt.hash(newPassword, 10);
-    userRepository.updatePassword(resetRecord.user_id, password_hash);
-    userRepository.markPasswordResetUsed(resetRecord.id);
+    await userRepository.updatePassword(resetRecord.user_id, password_hash);
+    await userRepository.markPasswordResetUsed(resetRecord.id);
   },
 };

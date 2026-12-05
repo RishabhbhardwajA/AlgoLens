@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authController } from "../controllers/authController.js";
 import { requireAuth } from "../middleware/auth.js";
-import { authLimiter, oauthInitLimiter, strictAccountLimiter } from "../middleware/rateLimiter.js";
+import { authLimiter, oauthInitLimiter, strictAccountLimiter, userWriteLimiter } from "../middleware/rateLimiter.js";
 import {
   validateRegister,
   validateVerifyOtp,
@@ -26,8 +26,8 @@ router.get("/google", oauthInitLimiter, authController.googleAuthInit);
 router.get("/google/callback", authController.googleAuthCallback);
 
 router.get("/me", requireAuth, authController.getMe);
-router.put("/profile", requireAuth, validateProfileUpdate, authController.updateProfile);
-router.put("/change-password", requireAuth, validateChangePassword, authController.changePassword);
+router.put("/profile", requireAuth, userWriteLimiter, validateProfileUpdate, authController.updateProfile);
+router.put("/change-password", requireAuth, strictAccountLimiter, validateChangePassword, authController.changePassword);
 router.post("/forgot-password", strictAccountLimiter, validateForgotPassword, authController.forgotPassword);
 router.post("/reset-password", strictAccountLimiter, validateResetPassword, authController.resetPassword);
 

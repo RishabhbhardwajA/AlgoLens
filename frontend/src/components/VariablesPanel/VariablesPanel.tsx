@@ -145,9 +145,8 @@ function VariableRow({ diff }: { diff: VariableDiff }) {
       <td className="py-1.5 px-2.5 font-medium">
         <div className="flex items-center space-x-1.5">
           <span
-            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-              changed ? "bg-amber-500 animate-pulse" : isNew ? "bg-indigo-500" : "bg-slate-400"
-            }`}
+            className={`w-1.5 h-1.5 rounded-full shrink-0 ${changed ? "bg-amber-500 animate-pulse" : isNew ? "bg-indigo-500" : "bg-slate-400"
+              }`}
           />
           <span className={changed ? "text-amber-800 font-bold" : isNew ? "text-indigo-700 font-semibold" : "text-slate-700"}>
             {key}

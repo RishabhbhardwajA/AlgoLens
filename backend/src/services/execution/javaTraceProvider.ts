@@ -315,7 +315,9 @@ export class LocalJavaTraceExecutor implements TraceProvider {
       this.verifyTracerArtifacts();
 
       const timeoutMs = Math.min(request.timeoutMs || this.defaultTimeoutMs, 10000);
-      const compileResult = await this.compileJava(sandboxDir, className, timeoutMs);
+      // Allow at least 8s for javac JVM cold-start so short runtime timeout tests reach runTracer reliably.
+      const compileTimeoutMs = Math.max(timeoutMs, 8000);
+      const compileResult = await this.compileJava(sandboxDir, className, compileTimeoutMs);
       if (!compileResult.success) {
         return {
           success: false,

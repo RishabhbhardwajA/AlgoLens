@@ -1,5 +1,17 @@
-import { db } from "../database/database.js";
-import crypto from "node:crypto";
+import { and, desc, eq, lte, sql } from "drizzle-orm";
+import { getDb } from "../db/connection.js";
+import {
+  users,
+  otpVerifications,
+  userBookmarks,
+  userProgress,
+  savedSnippets,
+  passwordResets,
+  userChallengeAttempts,
+  bookmarkedTraces,
+  customTestCases,
+} from "../db/schema.js";
+import type { IUserRepository } from "./contracts.js";
 import type {
   AuthProvider,
   UserRecord,
@@ -12,7 +24,134 @@ import type {
   ChallengeStats,
   BookmarkedTraceRecord,
   WeakTopicSummary,
+  UserStats,
+  CustomTestCaseRecord,
 } from "../types/index.js";
+
+function toIso(d: Date | string): string {
+  return d instanceof Date ? d.toISOString() : String(d);
+}
+
+function safeParseJson(raw: string): unknown | null {
+  if (!raw || !raw.trim()) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function toJsonbObject(raw: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return { value: parsed };
+  } catch {
+    return { raw };
+  }
+}
+
+function mapUserRow(row: typeof users.$inferSelect): UserRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    password_hash: row.passwordHash ?? null,
+    google_id: row.googleId ?? null,
+    bio: row.bio || "",
+    avatar_url: row.avatarUrl || "",
+    role: row.role || "student",
+    is_email_verified: row.isEmailVerified ? 1 : 0,
+    auth_provider: row.authProvider,
+    created_at: toIso(row.createdAt),
+    updated_at: toIso(row.updatedAt),
+  };
+}
+
+function mapProgressRow(row: typeof userProgress.$inferSelect): ProgressRecord {
+  return {
+    id: row.id,
+    user_id: row.userId,
+    algorithm_id: row.algorithmId,
+    completed: row.completed ? 1 : 0,
+    quiz_score: row.quizScore,
+    steps_explored: row.stepsExplored,
+    last_accessed_at: toIso(row.lastAccessedAt),
+  };
+}
+
+function mapSnippetRow(row: typeof savedSnippets.$inferSelect): SnippetRecord {
+  return {
+    id: row.id,
+    user_id: row.userId,
+    title: row.title,
+    code: row.code,
+    input_data: row.inputData || "",
+    algorithm_category: row.algorithmCategory || "custom",
+    created_at: toIso(row.createdAt),
+    updated_at: toIso(row.updatedAt),
+  };
+}
+
+function mapChallengeRow(row: typeof userChallengeAttempts.$inferSelect): ChallengeAttemptRecord {
+  return {
+    id: row.id,
+    user_id: row.userId,
+    algorithm_id: row.algorithmId,
+    step_index: row.stepIndex,
+    challenge_type: row.challengeType,
+    selected_option: row.selectedOption,
+    correct_option: row.correctOption,
+    is_correct: row.isCorrect ? 1 : 0,
+    xp_earned: row.xpEarned,
+    created_at: toIso(row.createdAt),
+  };
+}
+
+function mapTraceBookmarkRow(row: typeof bookmarkedTraces.$inferSelect): BookmarkedTraceRecord {
+  return {
+    id: row.id,
+    user_id: row.userId,
+    algorithm_id: row.algorithmId,
+    step_index: row.stepIndex,
+    step_snapshot:
+      typeof row.stepSnapshot === "string" ? row.stepSnapshot : JSON.stringify(row.stepSnapshot),
+    note: row.note || "",
+    created_at: toIso(row.createdAt),
+  };
+}
+
+function mapCustomCaseRow(row: typeof customTestCases.$inferSelect): CustomTestCaseRecord {
+  return {
+    id: row.id,
+    user_id: row.userId,
+    algorithm_id: row.algorithmId,
+    title: row.title,
+    input_payload: row.inputPayload,
+    input_raw: row.inputRaw,
+    adversarial_reason: row.adversarialReason || "",
+    expected_behavior: row.expectedBehavior || "",
+    source: row.source,
+    created_at: toIso(row.createdAt),
+    updated_at: toIso(row.updatedAt),
+  };
+}
+
+function mapOtpRow(row: typeof otpVerifications.$inferSelect): OtpVerificationRecord {
+  return {
+    id: row.id,
+    email: row.email,
+    pending_name: row.pendingName,
+    pending_password_hash: row.pendingPasswordHash,
+    otp_hash: row.otpHash,
+    attempts: row.attempts,
+    expires_at: toIso(row.expiresAt),
+    last_sent_at: toIso(row.lastSentAt),
+    created_at: toIso(row.createdAt),
+  };
+}
 
 export function sanitizeUser(user: UserRecord): SanitizedUser {
   return {
@@ -29,352 +168,519 @@ export function sanitizeUser(user: UserRecord): SanitizedUser {
   };
 }
 
-export const userRepository = {
-  findUserByEmail(email: string): UserRecord | null {
-    const stmt = db.prepare("SELECT * FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1");
-    const result = stmt.get(email.trim()) as unknown as UserRecord | undefined;
-    return result || null;
+export const userRepository: IUserRepository = {
+  async findUserByEmail(email: string): Promise<UserRecord | null> {
+    const db = await getDb();
+    const clean = email.trim().toLowerCase();
+    const rows = await db
+      .select()
+      .from(users)
+      .where(sql`lower(${users.email}) = ${clean}`)
+      .limit(1);
+    return rows[0] ? mapUserRow(rows[0]) : null;
   },
 
-  findUserById(id: string): UserRecord | null {
-    const stmt = db.prepare("SELECT * FROM users WHERE id = ? LIMIT 1");
-    const result = stmt.get(id) as unknown as UserRecord | undefined;
-    return result || null;
+  async findUserById(id: string): Promise<UserRecord | null> {
+    const db = await getDb();
+    const rows = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    return rows[0] ? mapUserRow(rows[0]) : null;
   },
 
-  findUserByGoogleId(googleId: string): UserRecord | null {
-    const stmt = db.prepare("SELECT * FROM users WHERE google_id = ? LIMIT 1");
-    const result = stmt.get(googleId) as unknown as UserRecord | undefined;
-    return result || null;
+  async findUserByGoogleId(googleId: string): Promise<UserRecord | null> {
+    const db = await getDb();
+    const rows = await db.select().from(users).where(eq(users.googleId, googleId)).limit(1);
+    return rows[0] ? mapUserRow(rows[0]) : null;
   },
 
-  createUser(params: {
-    name: string;
-    email: string;
-    password_hash: string | null;
-    google_id?: string | null;
-    avatar_url?: string;
-    is_email_verified?: boolean;
-    auth_provider?: AuthProvider;
-  }): UserRecord {
-    const id = crypto.randomUUID();
-    const now = new Date().toISOString();
-    const stmt = db.prepare(`
-      INSERT INTO users (
-        id, name, email, password_hash, google_id, bio, avatar_url, role,
-        is_email_verified, auth_provider, created_at, updated_at
-      )
-      VALUES (?, ?, ?, ?, ?, '', ?, 'student', ?, ?, ?, ?)
+  async createUser(params): Promise<UserRecord> {
+    const db = await getDb();
+    const now = new Date();
+    const rows = await db
+      .insert(users)
+      .values({
+        name: params.name.trim(),
+        email: params.email.trim().toLowerCase(),
+        passwordHash: params.password_hash,
+        googleId: params.google_id ?? null,
+        avatarUrl: params.avatar_url ?? "",
+        isEmailVerified: Boolean(params.is_email_verified),
+        authProvider: params.auth_provider ?? "local",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+    return mapUserRow(rows[0]);
+  },
+
+  async linkGoogleToUser(
+    userId: string,
+    googleId: string,
+    avatarUrl?: string
+  ): Promise<UserRecord | null> {
+    const db = await getDb();
+    return db.transaction(async (tx) => {
+      const existing = await tx.select().from(users).where(eq(users.id, userId)).limit(1);
+      if (!existing[0]) return null;
+
+      const row = existing[0];
+      const nextProvider: AuthProvider = row.passwordHash ? "both" : "google";
+      const nextAvatar = row.avatarUrl || avatarUrl || "";
+
+      const updated = await tx
+        .update(users)
+        .set({
+          googleId,
+          isEmailVerified: true,
+          authProvider: nextProvider,
+          avatarUrl: nextAvatar,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, userId))
+        .returning();
+
+      return updated[0] ? mapUserRow(updated[0]) : null;
+    });
+  },
+
+  async linkLocalPasswordToUser(
+    userId: string,
+    name: string,
+    passwordHash: string
+  ): Promise<UserRecord | null> {
+    const db = await getDb();
+    return db.transaction(async (tx) => {
+      const existing = await tx.select().from(users).where(eq(users.id, userId)).limit(1);
+      if (!existing[0]) return null;
+
+      const row = existing[0];
+      const nextProvider: AuthProvider = row.googleId ? "both" : "local";
+
+      const updated = await tx
+        .update(users)
+        .set({
+          name: name.trim() || row.name,
+          passwordHash,
+          isEmailVerified: true,
+          authProvider: nextProvider,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, userId))
+        .returning();
+
+      return updated[0] ? mapUserRow(updated[0]) : null;
+    });
+  },
+
+  async updateProfile(
+    id: string,
+    updates: { name?: string; bio?: string; avatar_url?: string }
+  ): Promise<UserRecord | null> {
+    const db = await getDb();
+    const existing = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    if (!existing[0]) return null;
+
+    const current = existing[0];
+    const updated = await db
+      .update(users)
+      .set({
+        name: updates.name !== undefined ? updates.name.trim() : current.name,
+        bio: updates.bio !== undefined ? updates.bio.trim() : current.bio,
+        avatarUrl: updates.avatar_url !== undefined ? updates.avatar_url.trim() : current.avatarUrl,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, id))
+      .returning();
+
+    return updated[0] ? mapUserRow(updated[0]) : null;
+  },
+
+  async updatePassword(id: string, passwordHash: string): Promise<boolean> {
+    const db = await getDb();
+    const rows = await db
+      .update(users)
+      .set({ passwordHash, updatedAt: new Date() })
+      .where(eq(users.id, id))
+      .returning({ id: users.id });
+    return rows.length > 0;
+  },
+
+  async getUserSummaryStats(userId: string): Promise<UserStats> {
+    const db = await getDb();
+    const result = await db.execute(sql`
+      SELECT
+        (SELECT COUNT(*)::int FROM user_bookmarks WHERE user_id = ${userId}) AS bookmarks_count,
+        (SELECT COUNT(*)::int FROM user_progress WHERE user_id = ${userId} AND completed = true) AS completed_count,
+        (SELECT COUNT(*)::int FROM user_progress WHERE user_id = ${userId} AND quiz_score > 0) AS quizzes_attempted,
+        (SELECT COUNT(*)::int FROM saved_snippets WHERE user_id = ${userId}) AS snippets_count
     `);
-    stmt.run(
-      id,
-      params.name.trim(),
-      params.email.trim().toLowerCase(),
-      params.password_hash,
-      params.google_id ?? null,
-      params.avatar_url ?? "",
-      params.is_email_verified ? 1 : 0,
-      params.auth_provider ?? "local",
-      now,
-      now
-    );
-    return this.findUserById(id)!;
-  },
-
-  linkGoogleToUser(userId: string, googleId: string, avatarUrl?: string): UserRecord | null {
-    const user = this.findUserById(userId);
-    if (!user) return null;
-    const nextProvider: AuthProvider = user.password_hash ? "both" : "google";
-    const nextAvatar = user.avatar_url || avatarUrl || "";
-    const now = new Date().toISOString();
-    db.prepare(`
-      UPDATE users
-      SET google_id = ?, is_email_verified = 1, auth_provider = ?, avatar_url = ?, updated_at = ?
-      WHERE id = ?
-    `).run(googleId, nextProvider, nextAvatar, now, userId);
-    return this.findUserById(userId);
-  },
-
-  linkLocalPasswordToUser(userId: string, name: string, passwordHash: string): UserRecord | null {
-    const user = this.findUserById(userId);
-    if (!user) return null;
-    const nextProvider: AuthProvider = user.google_id ? "both" : "local";
-    const now = new Date().toISOString();
-    db.prepare(`
-      UPDATE users
-      SET name = ?, password_hash = ?, is_email_verified = 1, auth_provider = ?, updated_at = ?
-      WHERE id = ?
-    `).run(name.trim() || user.name, passwordHash, nextProvider, now, userId);
-    return this.findUserById(userId);
-  },
-
-  updateProfile(id: string, updates: { name?: string; bio?: string; avatar_url?: string }): UserRecord | null {
-    const user = this.findUserById(id);
-    if (!user) return null;
-
-    const newName = updates.name !== undefined ? updates.name.trim() : user.name;
-    const newBio = updates.bio !== undefined ? updates.bio.trim() : user.bio;
-    const newAvatar = updates.avatar_url !== undefined ? updates.avatar_url.trim() : user.avatar_url;
-    const now = new Date().toISOString();
-
-    const stmt = db.prepare(`
-      UPDATE users SET name = ?, bio = ?, avatar_url = ?, updated_at = ? WHERE id = ?
-    `);
-    stmt.run(newName, newBio, newAvatar, now, id);
-    return this.findUserById(id);
-  },
-
-  updatePassword(id: string, password_hash: string): boolean {
-    const now = new Date().toISOString();
-    const stmt = db.prepare("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?");
-    const info = stmt.run(password_hash, now, id);
-    return (info as any).changes > 0;
+    const row = (result.rows?.[0] || {}) as Record<string, unknown>;
+    return {
+      bookmarksCount: Number(row.bookmarks_count || 0),
+      completedCount: Number(row.completed_count || 0),
+      snippetsCount: Number(row.snippets_count || 0),
+      quizzesAttempted: Number(row.quizzes_attempted || 0),
+    };
   },
 
   // Bookmarks
-  getBookmarks(userId: string): string[] {
-    const stmt = db.prepare("SELECT algorithm_id FROM user_bookmarks WHERE user_id = ? ORDER BY created_at DESC");
-    const rows = stmt.all(userId) as unknown as Array<{ algorithm_id: string }>;
-    return rows.map((r) => r.algorithm_id);
+  async getBookmarks(userId: string): Promise<string[]> {
+    const db = await getDb();
+    const rows = await db
+      .select({ algorithmId: userBookmarks.algorithmId })
+      .from(userBookmarks)
+      .where(eq(userBookmarks.userId, userId))
+      .orderBy(desc(userBookmarks.createdAt));
+    return rows.map((r) => r.algorithmId);
   },
 
-  addBookmark(userId: string, algorithmId: string): boolean {
-    const id = crypto.randomUUID();
-    const now = new Date().toISOString();
-    try {
-      const stmt = db.prepare(`
-        INSERT OR IGNORE INTO user_bookmarks (id, user_id, algorithm_id, created_at)
-        VALUES (?, ?, ?, ?)
-      `);
-      stmt.run(id, userId, algorithmId, now);
-      return true;
-    } catch {
-      return false;
-    }
+  async addBookmark(userId: string, algorithmId: string): Promise<boolean> {
+    const db = await getDb();
+    await db
+      .insert(userBookmarks)
+      .values({ userId, algorithmId, createdAt: new Date() })
+      .onConflictDoNothing({ target: [userBookmarks.userId, userBookmarks.algorithmId] });
+    return true;
   },
 
-  removeBookmark(userId: string, algorithmId: string): boolean {
-    const stmt = db.prepare("DELETE FROM user_bookmarks WHERE user_id = ? AND algorithm_id = ?");
-    const info = stmt.run(userId, algorithmId);
-    return (info as any).changes > 0;
+  async removeBookmark(userId: string, algorithmId: string): Promise<boolean> {
+    const db = await getDb();
+    const rows = await db
+      .delete(userBookmarks)
+      .where(and(eq(userBookmarks.userId, userId), eq(userBookmarks.algorithmId, algorithmId)))
+      .returning({ id: userBookmarks.id });
+    return rows.length > 0;
   },
 
-  // Progress
-  getProgress(userId: string): ProgressRecord[] {
-    const stmt = db.prepare("SELECT * FROM user_progress WHERE user_id = ?");
-    return stmt.all(userId) as unknown as ProgressRecord[];
+  // Progress (Atomic single-round-trip UPSERT — eliminates check-then-act race)
+  async getProgress(userId: string): Promise<ProgressRecord[]> {
+    const db = await getDb();
+    const rows = await db
+      .select()
+      .from(userProgress)
+      .where(eq(userProgress.userId, userId));
+    return rows.map(mapProgressRow);
   },
 
-  recordProgress(
+  async recordProgress(
     userId: string,
     algorithmId: string,
     updates: { completed?: boolean; quiz_score?: number; steps_explored?: number }
-  ): ProgressRecord {
-    const now = new Date().toISOString();
-    const existing = db
-      .prepare("SELECT * FROM user_progress WHERE user_id = ? AND algorithm_id = ?")
-      .get(userId, algorithmId) as unknown as ProgressRecord | undefined;
+  ): Promise<ProgressRecord> {
+    const db = await getDb();
+    const now = new Date();
+    const initialCompleted = Boolean(updates.completed);
+    const initialQuizScore = updates.quiz_score ?? 0;
+    const stepsDelta = updates.steps_explored ?? 0;
 
-    if (existing) {
-      const completed = updates.completed !== undefined ? (updates.completed ? 1 : 0) : existing.completed;
-      const quiz_score = updates.quiz_score !== undefined ? Math.max(existing.quiz_score, updates.quiz_score) : existing.quiz_score;
-      const steps_explored = updates.steps_explored !== undefined ? existing.steps_explored + updates.steps_explored : existing.steps_explored;
+    const rows = await db
+      .insert(userProgress)
+      .values({
+        userId,
+        algorithmId,
+        completed: initialCompleted,
+        quizScore: initialQuizScore,
+        stepsExplored: stepsDelta,
+        lastAccessedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [userProgress.userId, userProgress.algorithmId],
+        set: {
+          completed:
+            updates.completed !== undefined
+              ? Boolean(updates.completed)
+              : sql`${userProgress.completed}`,
+          quizScore:
+            updates.quiz_score !== undefined
+              ? sql`GREATEST(${userProgress.quizScore}, ${updates.quiz_score})`
+              : sql`${userProgress.quizScore}`,
+          stepsExplored:
+            updates.steps_explored !== undefined
+              ? sql`${userProgress.stepsExplored} + ${updates.steps_explored}`
+              : sql`${userProgress.stepsExplored}`,
+          lastAccessedAt: now,
+        },
+      })
+      .returning();
 
-      db.prepare(`
-        UPDATE user_progress
-        SET completed = ?, quiz_score = ?, steps_explored = ?, last_accessed_at = ?
-        WHERE user_id = ? AND algorithm_id = ?
-      `).run(completed, quiz_score, steps_explored, now, userId, algorithmId);
-    } else {
-      const id = crypto.randomUUID();
-      const completed = updates.completed ? 1 : 0;
-      const quiz_score = updates.quiz_score ?? 0;
-      const steps_explored = updates.steps_explored ?? 0;
-
-      db.prepare(`
-        INSERT INTO user_progress (id, user_id, algorithm_id, completed, quiz_score, steps_explored, last_accessed_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(id, userId, algorithmId, completed, quiz_score, steps_explored, now);
-    }
-
-    return db
-      .prepare("SELECT * FROM user_progress WHERE user_id = ? AND algorithm_id = ?")
-      .get(userId, algorithmId) as unknown as ProgressRecord;
+    return mapProgressRow(rows[0]);
   },
 
-  // Snippets
-  getSnippets(userId: string): SnippetRecord[] {
-    const stmt = db.prepare("SELECT * FROM saved_snippets WHERE user_id = ? ORDER BY updated_at DESC");
-    return stmt.all(userId) as unknown as SnippetRecord[];
+  // Snippets (Dual text + GIN-indexed JSONB for input_data)
+  async getSnippets(userId: string): Promise<SnippetRecord[]> {
+    const db = await getDb();
+    const rows = await db
+      .select()
+      .from(savedSnippets)
+      .where(eq(savedSnippets.userId, userId))
+      .orderBy(desc(savedSnippets.updatedAt));
+    return rows.map(mapSnippetRow);
   },
 
-  createSnippet(
+  async createSnippet(
     userId: string,
     data: { title: string; code: string; input_data?: string; algorithm_category?: string }
-  ): SnippetRecord {
-    const id = crypto.randomUUID();
-    const now = new Date().toISOString();
-    const stmt = db.prepare(`
-      INSERT INTO saved_snippets (id, user_id, title, code, input_data, algorithm_category, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    stmt.run(
-      id,
-      userId,
-      data.title.trim(),
-      data.code,
-      data.input_data || "",
-      data.algorithm_category || "custom",
-      now,
-      now
-    );
+  ): Promise<SnippetRecord> {
+    const db = await getDb();
+    const now = new Date();
+    const rawInput = data.input_data || "";
+    const rows = await db
+      .insert(savedSnippets)
+      .values({
+        userId,
+        title: data.title.trim(),
+        code: data.code,
+        inputData: rawInput,
+        inputDataJson: safeParseJson(rawInput),
+        algorithmCategory: data.algorithm_category || "custom",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
 
-    return db.prepare("SELECT * FROM saved_snippets WHERE id = ?").get(id) as unknown as SnippetRecord;
+    return mapSnippetRow(rows[0]);
   },
 
-  deleteSnippet(userId: string, snippetId: string): boolean {
-    const stmt = db.prepare("DELETE FROM saved_snippets WHERE id = ? AND user_id = ?");
-    const info = stmt.run(snippetId, userId);
-    return (info as any).changes > 0;
+  async deleteSnippet(userId: string, snippetId: string): Promise<boolean> {
+    const db = await getDb();
+    const rows = await db
+      .delete(savedSnippets)
+      .where(and(eq(savedSnippets.id, snippetId), eq(savedSnippets.userId, userId)))
+      .returning({ id: savedSnippets.id });
+    return rows.length > 0;
   },
 
   // Password Resets
-  invalidateUserPasswordResets(userId: string): void {
-    db.prepare("UPDATE password_resets SET used = 1 WHERE user_id = ? AND used = 0").run(userId);
+  async invalidateAndCreatePasswordReset(
+    userId: string,
+    tokenHash: string,
+    expiresAt: Date
+  ): Promise<void> {
+    const db = await getDb();
+    await db.transaction(async (tx) => {
+      await tx
+        .update(passwordResets)
+        .set({ used: true })
+        .where(and(eq(passwordResets.userId, userId), eq(passwordResets.used, false)));
+
+      await tx.insert(passwordResets).values({
+        userId,
+        token: tokenHash,
+        expiresAt,
+        used: false,
+      });
+    });
   },
 
-  createPasswordReset(userId: string, tokenHash: string, expiresAt: string): void {
-    const id = crypto.randomUUID();
-    db.prepare(`
-      INSERT INTO password_resets (id, user_id, token, expires_at, used)
-      VALUES (?, ?, ?, ?, 0)
-    `).run(id, userId, tokenHash, expiresAt);
+  async invalidateUserPasswordResets(userId: string): Promise<void> {
+    const db = await getDb();
+    await db
+      .update(passwordResets)
+      .set({ used: true })
+      .where(and(eq(passwordResets.userId, userId), eq(passwordResets.used, false)));
   },
 
-  findPasswordReset(tokenHash: string): PasswordResetRecord | null {
-    const stmt = db.prepare("SELECT * FROM password_resets WHERE token = ? AND used = 0 LIMIT 1");
-    const result = stmt.get(tokenHash) as unknown as PasswordResetRecord | undefined;
-    return result || null;
+  async createPasswordReset(userId: string, tokenHash: string, expiresAt: string): Promise<void> {
+    const db = await getDb();
+    await db.insert(passwordResets).values({
+      userId,
+      token: tokenHash,
+      expiresAt: new Date(expiresAt),
+      used: false,
+    });
   },
 
-  markPasswordResetUsed(id: string): void {
-    db.prepare("UPDATE password_resets SET used = 1 WHERE id = ?").run(id);
+  async findPasswordReset(tokenHash: string): Promise<PasswordResetRecord | null> {
+    const db = await getDb();
+    const rows = await db
+      .select()
+      .from(passwordResets)
+      .where(and(eq(passwordResets.token, tokenHash), eq(passwordResets.used, false)))
+      .limit(1);
+    if (!rows[0]) return null;
+    const r = rows[0];
+    return {
+      id: r.id,
+      user_id: r.userId,
+      token: r.token,
+      expires_at: toIso(r.expiresAt),
+      used: r.used ? 1 : 0,
+    };
   },
 
-  // Email OTP Verification (10-minute TTL semantics)
-  purgeExpiredOtps(): void {
-    const now = new Date().toISOString();
-    db.prepare("DELETE FROM otp_verifications WHERE expires_at <= ?").run(now);
+  async markPasswordResetUsed(id: string): Promise<void> {
+    const db = await getDb();
+    await db.update(passwordResets).set({ used: true }).where(eq(passwordResets.id, id));
   },
 
-  findActiveOtp(email: string): OtpVerificationRecord | null {
-    this.purgeExpiredOtps();
-    const stmt = db.prepare(
-      "SELECT * FROM otp_verifications WHERE LOWER(email) = LOWER(?) LIMIT 1"
-    );
-    const result = stmt.get(email.trim()) as unknown as OtpVerificationRecord | undefined;
-    return result || null;
+  // Email OTP Verification
+  async purgeExpiredOtps(): Promise<void> {
+    const db = await getDb();
+    await db.delete(otpVerifications).where(lte(otpVerifications.expiresAt, new Date()));
   },
 
-  upsertOtpVerification(params: {
-    email: string;
-    pending_name: string;
-    pending_password_hash: string;
-    otp_hash: string;
-    expires_at: string;
-  }): OtpVerificationRecord {
+  async findActiveOtp(email: string): Promise<OtpVerificationRecord | null> {
+    const db = await getDb();
+    const clean = email.trim().toLowerCase();
+    const now = new Date();
+    const rows = await db
+      .select()
+      .from(otpVerifications)
+      .where(and(sql`lower(${otpVerifications.email}) = ${clean}`, sql`${otpVerifications.expiresAt} > ${now}`))
+      .limit(1);
+    return rows[0] ? mapOtpRow(rows[0]) : null;
+  },
+
+  async upsertOtpVerification(params): Promise<OtpVerificationRecord> {
+    const db = await getDb();
     const cleanEmail = params.email.trim().toLowerCase();
-    this.purgeExpiredOtps();
-    db.prepare("DELETE FROM otp_verifications WHERE LOWER(email) = LOWER(?)").run(cleanEmail);
+    const now = new Date();
+    const expiresAtDate = new Date(params.expires_at);
 
-    const id = crypto.randomUUID();
-    const now = new Date().toISOString();
-    db.prepare(`
-      INSERT INTO otp_verifications (
-        id, email, pending_name, pending_password_hash, otp_hash, attempts, expires_at, last_sent_at, created_at
-      )
-      VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)
-    `).run(
-      id,
-      cleanEmail,
-      params.pending_name.trim(),
-      params.pending_password_hash,
-      params.otp_hash,
-      params.expires_at,
-      now,
-      now
-    );
+    const rows = await db
+      .insert(otpVerifications)
+      .values({
+        email: cleanEmail,
+        pendingName: params.pending_name.trim(),
+        pendingPasswordHash: params.pending_password_hash,
+        otpHash: params.otp_hash,
+        attempts: 0,
+        expiresAt: expiresAtDate,
+        lastSentAt: now,
+        createdAt: now,
+      })
+      .onConflictDoUpdate({
+        target: otpVerifications.email,
+        set: {
+          pendingName: params.pending_name.trim(),
+          pendingPasswordHash: params.pending_password_hash,
+          otpHash: params.otp_hash,
+          attempts: 0,
+          expiresAt: expiresAtDate,
+          lastSentAt: now,
+        },
+      })
+      .returning();
 
-    return db
-      .prepare("SELECT * FROM otp_verifications WHERE id = ?")
-      .get(id) as unknown as OtpVerificationRecord;
+    return mapOtpRow(rows[0]);
   },
 
-  incrementOtpAttempt(id: string): number {
-    db.prepare("UPDATE otp_verifications SET attempts = attempts + 1 WHERE id = ?").run(id);
-    const row = db
-      .prepare("SELECT attempts FROM otp_verifications WHERE id = ?")
-      .get(id) as unknown as { attempts: number } | undefined;
-    return row?.attempts ?? 0;
+  async incrementOtpAttempt(id: string): Promise<number> {
+    const db = await getDb();
+    const rows = await db
+      .update(otpVerifications)
+      .set({ attempts: sql`${otpVerifications.attempts} + 1` })
+      .where(eq(otpVerifications.id, id))
+      .returning({ attempts: otpVerifications.attempts });
+    return rows[0]?.attempts ?? 0;
   },
 
-  deleteOtpForEmail(email: string): void {
-    db.prepare("DELETE FROM otp_verifications WHERE LOWER(email) = LOWER(?)").run(email.trim());
+  async deleteOtpForEmail(email: string): Promise<void> {
+    const db = await getDb();
+    const clean = email.trim().toLowerCase();
+    await db
+      .delete(otpVerifications)
+      .where(sql`lower(${otpVerifications.email}) = ${clean}`);
+  },
+
+  async finalizeVerifiedSignup(params: {
+    email: string;
+    name: string;
+    passwordHash: string;
+  }): Promise<UserRecord | null> {
+    const db = await getDb();
+    const cleanEmail = params.email.trim().toLowerCase();
+    return db.transaction(async (tx) => {
+      const deletedOtp = await tx
+        .delete(otpVerifications)
+        .where(sql`lower(${otpVerifications.email}) = ${cleanEmail}`)
+        .returning({ id: otpVerifications.id });
+      if (deletedOtp.length === 0) {
+        return null;
+      }
+
+      const existing = await tx
+        .select()
+        .from(users)
+        .where(sql`lower(${users.email}) = ${cleanEmail}`)
+        .limit(1);
+
+      const now = new Date();
+      if (existing[0]) {
+        const current = existing[0];
+        const nextProvider: AuthProvider = current.googleId ? "both" : "local";
+        const updated = await tx
+          .update(users)
+          .set({
+            name: params.name.trim() || current.name,
+            passwordHash: params.passwordHash,
+            isEmailVerified: true,
+            authProvider: nextProvider,
+            updatedAt: now,
+          })
+          .where(eq(users.id, current.id))
+          .returning();
+        return updated[0] ? mapUserRow(updated[0]) : null;
+      }
+
+      const inserted = await tx
+        .insert(users)
+        .values({
+          name: params.name.trim(),
+          email: cleanEmail,
+          passwordHash: params.passwordHash,
+          googleId: null,
+          avatarUrl: "",
+          isEmailVerified: true,
+          authProvider: "local",
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+
+      return inserted[0] ? mapUserRow(inserted[0]) : null;
+    });
   },
 
   // Challenge Attempts & Weak Topic Analytics
-  recordChallengeAttempt(
-    userId: string,
-    data: {
-      algorithmId: string;
-      stepIndex: number;
-      challengeType: string;
-      selectedOption: string;
-      correctOption: string;
-      isCorrect: boolean;
-      xpEarned: number;
-    }
-  ): ChallengeAttemptRecord {
-    const id = crypto.randomUUID();
-    const now = new Date().toISOString();
-    db.prepare(`
-      INSERT INTO user_challenge_attempts
-      (id, user_id, algorithm_id, step_index, challenge_type, selected_option, correct_option, is_correct, xp_earned, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      id,
-      userId,
-      data.algorithmId.trim(),
-      data.stepIndex,
-      data.challengeType,
-      data.selectedOption,
-      data.correctOption,
-      data.isCorrect ? 1 : 0,
-      data.xpEarned,
-      now
-    );
-
-    return db
-      .prepare("SELECT * FROM user_challenge_attempts WHERE id = ?")
-      .get(id) as unknown as ChallengeAttemptRecord;
+  async recordChallengeAttempt(userId, data): Promise<ChallengeAttemptRecord> {
+    const db = await getDb();
+    const rows = await db
+      .insert(userChallengeAttempts)
+      .values({
+        userId,
+        algorithmId: data.algorithmId.trim(),
+        stepIndex: data.stepIndex,
+        challengeType: data.challengeType,
+        selectedOption: data.selectedOption,
+        correctOption: data.correctOption,
+        isCorrect: data.isCorrect,
+        xpEarned: data.xpEarned,
+        createdAt: new Date(),
+      })
+      .returning();
+    return mapChallengeRow(rows[0]);
   },
 
-  getChallengeStats(userId: string): ChallengeStats {
-    const agg = db
-      .prepare(`
-        SELECT
-          COUNT(*) as totalAttempts,
-          COALESCE(SUM(is_correct), 0) as totalCorrect,
-          COALESCE(SUM(xp_earned), 0) as totalXp
-        FROM user_challenge_attempts
-        WHERE user_id = ?
-      `)
-      .get(userId) as unknown as { totalAttempts: number; totalCorrect: number; totalXp: number };
+  async getChallengeStats(userId: string): Promise<ChallengeStats> {
+    const db = await getDb();
+    const [aggRows, recentRows] = await Promise.all([
+      db
+        .select({
+          totalAttempts: sql<number>`COUNT(*)::int`,
+          totalCorrect: sql<number>`COALESCE(SUM(CASE WHEN ${userChallengeAttempts.isCorrect} THEN 1 ELSE 0 END), 0)::int`,
+          totalXp: sql<number>`COALESCE(SUM(${userChallengeAttempts.xpEarned}), 0)::int`,
+        })
+        .from(userChallengeAttempts)
+        .where(eq(userChallengeAttempts.userId, userId)),
+      db
+        .select()
+        .from(userChallengeAttempts)
+        .where(eq(userChallengeAttempts.userId, userId))
+        .orderBy(desc(userChallengeAttempts.createdAt))
+        .limit(15),
+    ]);
 
-    const recentAttempts = db
-      .prepare("SELECT * FROM user_challenge_attempts WHERE user_id = ? ORDER BY created_at DESC LIMIT 15")
-      .all(userId) as unknown as ChallengeAttemptRecord[];
-
+    const agg = aggRows[0];
     const totalAttempts = Number(agg?.totalAttempts || 0);
     const totalCorrect = Number(agg?.totalCorrect || 0);
     const accuracyPercent = totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
@@ -384,29 +690,26 @@ export const userRepository = {
       totalCorrect,
       accuracyPercent,
       totalXp: Number(agg?.totalXp || 0),
-      recentAttempts,
+      recentAttempts: recentRows.map(mapChallengeRow),
     };
   },
 
-  getWeakTopicsAnalytics(userId: string): WeakTopicSummary[] {
-    const rows = db
-      .prepare(`
-        SELECT
-          algorithm_id,
-          challenge_type,
-          COUNT(*) as attempts,
-          SUM(CASE WHEN is_correct = 0 THEN 1 ELSE 0 END) as mistakes
-        FROM user_challenge_attempts
-        WHERE user_id = ?
-        GROUP BY algorithm_id, challenge_type
-        ORDER BY mistakes DESC, attempts DESC
-      `)
-      .all(userId) as unknown as Array<{
-        algorithm_id: string;
-        challenge_type: string;
-        attempts: number;
-        mistakes: number;
-      }>;
+  async getWeakTopicsAnalytics(userId: string): Promise<WeakTopicSummary[]> {
+    const db = await getDb();
+    const mistakesExpr = sql<number>`SUM(CASE WHEN ${userChallengeAttempts.isCorrect} = false THEN 1 ELSE 0 END)::int`;
+    const attemptsExpr = sql<number>`COUNT(*)::int`;
+
+    const rows = await db
+      .select({
+        algorithmId: userChallengeAttempts.algorithmId,
+        challengeType: userChallengeAttempts.challengeType,
+        attempts: attemptsExpr,
+        mistakes: mistakesExpr,
+      })
+      .from(userChallengeAttempts)
+      .where(eq(userChallengeAttempts.userId, userId))
+      .groupBy(userChallengeAttempts.algorithmId, userChallengeAttempts.challengeType)
+      .orderBy(desc(mistakesExpr), desc(attemptsExpr));
 
     const TOPIC_RECOMMENDATIONS: Record<string, string> = {
       mid_prediction: "Review midpoint integer overflow prevention and interval halving invariants.",
@@ -422,45 +725,105 @@ export const userRepository = {
       const mistakes = Number(r.mistakes);
       const accuracyPercent = attempts > 0 ? Math.round(((attempts - mistakes) / attempts) * 100) : 100;
       return {
-        topic: r.challenge_type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
-        algorithmId: r.algorithm_id,
+        topic: r.challengeType.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+        algorithmId: r.algorithmId,
         attempts,
         mistakes,
         accuracyPercent,
         recommendation:
-          TOPIC_RECOMMENDATIONS[r.challenge_type] ||
-          `Practice stepping through ${r.algorithm_id} carefully with Predict mode enabled.`,
+          TOPIC_RECOMMENDATIONS[r.challengeType] ||
+          `Practice stepping through ${r.algorithmId} carefully with Predict mode enabled.`,
       };
     });
   },
 
-  // Bookmarked Trace Snapshots
-  getTraceBookmarks(userId: string): BookmarkedTraceRecord[] {
-    return db
-      .prepare("SELECT * FROM bookmarked_traces WHERE user_id = ? ORDER BY created_at DESC")
-      .all(userId) as unknown as BookmarkedTraceRecord[];
+  // Bookmarked Trace Snapshots (JSONB + GIN index)
+  async getTraceBookmarks(userId: string): Promise<BookmarkedTraceRecord[]> {
+    const db = await getDb();
+    const rows = await db
+      .select()
+      .from(bookmarkedTraces)
+      .where(eq(bookmarkedTraces.userId, userId))
+      .orderBy(desc(bookmarkedTraces.createdAt));
+    return rows.map(mapTraceBookmarkRow);
   },
 
-  addTraceBookmark(
-    userId: string,
-    data: { algorithmId: string; stepIndex: number; stepSnapshot: string; note?: string }
-  ): BookmarkedTraceRecord {
-    const id = crypto.randomUUID();
-    const now = new Date().toISOString();
-    db.prepare(`
-      INSERT INTO bookmarked_traces (id, user_id, algorithm_id, step_index, step_snapshot, note, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(id, userId, data.algorithmId.trim(), data.stepIndex, data.stepSnapshot, data.note || "", now);
-
-    return db
-      .prepare("SELECT * FROM bookmarked_traces WHERE id = ?")
-      .get(id) as unknown as BookmarkedTraceRecord;
+  async addTraceBookmark(userId, data): Promise<BookmarkedTraceRecord> {
+    const db = await getDb();
+    const rows = await db
+      .insert(bookmarkedTraces)
+      .values({
+        userId,
+        algorithmId: data.algorithmId.trim(),
+        stepIndex: data.stepIndex,
+        stepSnapshot: toJsonbObject(data.stepSnapshot),
+        note: data.note || "",
+        createdAt: new Date(),
+      })
+      .returning();
+    return mapTraceBookmarkRow(rows[0]);
   },
 
-  removeTraceBookmark(userId: string, bookmarkId: string): boolean {
-    const info = db
-      .prepare("DELETE FROM bookmarked_traces WHERE id = ? AND user_id = ?")
-      .run(bookmarkId, userId);
-    return (info as any).changes > 0;
+  async removeTraceBookmark(userId: string, bookmarkId: string): Promise<boolean> {
+    const db = await getDb();
+    const rows = await db
+      .delete(bookmarkedTraces)
+      .where(and(eq(bookmarkedTraces.id, bookmarkId), eq(bookmarkedTraces.userId, userId)))
+      .returning({ id: bookmarkedTraces.id });
+    return rows.length > 0;
+  },
+
+  // Custom Test Cases (JSONB + GIN index)
+  async getCustomTestCases(userId: string, algorithmId?: string): Promise<CustomTestCaseRecord[]> {
+    const db = await getDb();
+    const whereClause = algorithmId
+      ? and(
+          eq(customTestCases.userId, userId),
+          eq(customTestCases.algorithmId, algorithmId.trim())
+        )
+      : eq(customTestCases.userId, userId);
+
+    const rows = await db
+      .select()
+      .from(customTestCases)
+      .where(whereClause)
+      .orderBy(desc(customTestCases.updatedAt));
+    return rows.map(mapCustomCaseRow);
+  },
+
+  async createCustomTestCase(userId, data): Promise<CustomTestCaseRecord> {
+    const db = await getDb();
+    const now = new Date();
+    const parsedJson =
+      data.inputPayload !== undefined
+        ? data.inputPayload
+        : safeParseJson(data.inputRaw) ?? { raw: data.inputRaw };
+
+    const rows = await db
+      .insert(customTestCases)
+      .values({
+        userId,
+        algorithmId: data.algorithmId.trim(),
+        title: data.title.trim(),
+        inputPayload: parsedJson,
+        inputRaw: data.inputRaw,
+        adversarialReason: data.adversarialReason || "",
+        expectedBehavior: data.expectedBehavior || "",
+        source: data.source || "user",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+
+    return mapCustomCaseRow(rows[0]);
+  },
+
+  async deleteCustomTestCase(userId: string, testCaseId: string): Promise<boolean> {
+    const db = await getDb();
+    const rows = await db
+      .delete(customTestCases)
+      .where(and(eq(customTestCases.id, testCaseId), eq(customTestCases.userId, userId)))
+      .returning({ id: customTestCases.id });
+    return rows.length > 0;
   },
 };

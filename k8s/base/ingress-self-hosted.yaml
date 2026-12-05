@@ -1,0 +1,84 @@
+# =========================================================================
+# Ingress — Nginx Ingress Controller (self-hosted k3s / kubeadm cluster)
+# =========================================================================
+# k3s ships with Traefik by default. You have two options:
+#
+# Option A — Use Traefik (k3s default, zero extra install):
+#   Change the ingressClassName below to "traefik"
+#
+# Option B — Use Nginx Ingress (more widely documented):
+#   kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.10.0/deploy/static/provider/cloud/deploy.yaml
+#
+# TLS via cert-manager + Let's Encrypt (free):
+#   kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
+#   Then apply the ClusterIssuer below.
+#
+# Replace <YOUR_DOMAIN> with your actual domain (e.g. algolens.dev)
+# Your domain's A record must point to your server's public IP.
+# =========================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: algolens-ingress
+  namespace: algolens
+  labels:
+    app.kubernetes.io/name: algolens
+  annotations:
+    # --- Choose ONE ingressClassName below ---
+    # For nginx-ingress:
+    kubernetes.io/ingress.class: nginx
+    # For Traefik (k3s default) — comment the nginx line above and uncomment:
+    # kubernetes.io/ingress.class: traefik
+
+    # Automatic HTTPS via cert-manager + Let's Encrypt (free)
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+
+    # Nginx-specific security hardening
+    nginx.ingress.kubernetes.io/proxy-body-size: "256k"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+    # Force HTTPS redirect
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # Security headers (complement what helmet already sets in Express)
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      more_set_headers "X-Request-ID: $request_id";
+spec:
+  ingressClassName: nginx    # or "traefik" for k3s default
+  tls:
+    - hosts:
+        - <YOUR_DOMAIN>      # e.g. algolens.dev
+      secretName: algolens-tls-cert   # cert-manager auto-fills this
+  rules:
+    - host: <YOUR_DOMAIN>    # e.g. algolens.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: algolens-service
+                port:
+                  number: 5000
+---
+# =========================================================================
+# ClusterIssuer — Let's Encrypt (free TLS certificates via cert-manager)
+# =========================================================================
+# Replace <YOUR_EMAIL> with your real email (Let's Encrypt sends expiry alerts)
+# Apply ONCE after cert-manager is installed:
+#   kubectl apply -f this-file.yaml
+# =========================================================================
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: <YOUR_EMAIL>       # e.g. yourname@gmail.com
+    privateKeySecretRef:
+      name: letsencrypt-prod-key
+    solvers:
+      - http01:
+          ingress:
+            class: nginx      # or "traefik" for k3s

@@ -13,7 +13,13 @@ import {
 import type { AuthenticatedRequest } from "../types/index.js";
 
 function sanitizeRedirectPath(rawPath: unknown): string {
-  if (typeof rawPath !== "string" || !rawPath.startsWith("/") || rawPath.startsWith("//")) {
+  if (
+    typeof rawPath !== "string" ||
+    !rawPath.startsWith("/") ||
+    rawPath.startsWith("//") ||
+    rawPath.includes("\\") ||
+    /[\x00-\x1f\x7f]/.test(rawPath)
+  ) {
     return "/";
   }
   return rawPath;
@@ -448,19 +454,23 @@ export const authController = {
     }
   },
 
-  getMe(req: Request, res: Response) {
-    const authReq = req as AuthenticatedRequest;
-    const user = authReq.user!;
-    const { stats } = authService.getUserSummary(user.id);
+  async getMe(req: Request, res: Response, next: NextFunction) {
+    try {
+      const authReq = req as AuthenticatedRequest;
+      const user = authReq.user!;
+      const { stats } = await authService.getUserSummary(user.id);
 
-    return res.json({
-      success: true,
-      user,
-      stats,
-    });
+      return res.json({
+        success: true,
+        user,
+        stats,
+      });
+    } catch (error) {
+      return next(error);
+    }
   },
 
-  updateProfile(req: Request, res: Response, next: NextFunction) {
+  async updateProfile(req: Request, res: Response, next: NextFunction) {
     try {
       const authReq = req as AuthenticatedRequest;
       const user = authReq.user!;
@@ -471,7 +481,7 @@ export const authController = {
       if (bio !== undefined) sanitizedUpdates.bio = sanitizeString(bio);
       if (avatar_url !== undefined) sanitizedUpdates.avatar_url = avatar_url.trim();
 
-      const updatedUser = authService.updateProfile(user.id, sanitizedUpdates);
+      const updatedUser = await authService.updateProfile(user.id, sanitizedUpdates);
 
       return res.json({
         success: true,

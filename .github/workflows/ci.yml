@@ -13,10 +13,18 @@ concurrency:
 permissions:
   contents: read
 
+# ---------------------------------------------------------------------------
+# Required GitHub Secrets (set in repo Settings → Secrets → Actions):
+#   AWS_ACCOUNT_ID       — 12-digit AWS account ID
+#   AWS_REGION           — e.g. ap-south-1
+#   EKS_CLUSTER_NAME     — your EKS cluster name
+#   AWS_ROLE_ARN         — IAM role ARN with ECR push + EKS deploy permissions
+#                          (use OIDC federation — no long-lived keys needed)
+# ---------------------------------------------------------------------------
+
 jobs:
   # -----------------------------------------------------------------------
   # Job 1: Test, Lint & Type-Check Gate
-  # Read-only permissions; runs frontend/backend tests and builds.
   # -----------------------------------------------------------------------
   validate:
     name: Test & Build Validation
@@ -56,9 +64,6 @@ jobs:
 
   # -----------------------------------------------------------------------
   # Job 2: Multi-Stage Docker Build, Export & Security Scan Gate
-  # Builds both application and isolated worker images, exports immutable
-  # tarballs, and enforces Trivy exit-code: 1 gate on HIGH/CRITICAL CVEs.
-  # Operates with strictly read-only permissions.
   # -----------------------------------------------------------------------
   docker-scan:
     name: Docker Build & Security Scan Gate
@@ -73,7 +78,6 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
-      # Step 1A: Build main application container image locally
       - name: Build Main Application Image
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
@@ -84,7 +88,6 @@ jobs:
           cache-from: type=gha,scope=app
           cache-to: type=gha,mode=max,scope=app
 
-      # Step 1B: Build dedicated Java execution worker image locally
       - name: Build Java Worker Image
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
@@ -95,34 +98,30 @@ jobs:
           cache-from: type=gha,scope=worker
           cache-to: type=gha,mode=max,scope=worker
 
-      # Step 2: Export exact images to immutable archives
       - name: Export Container Image Archives
         run: |
           mkdir -p /tmp/images
           docker save -o /tmp/images/algolens-app.tar algolens:scan
           docker save -o /tmp/images/algolens-worker.tar algolens-worker:scan
 
-      # Step 3A: Security Gate — Scan Main App image for CRITICAL and HIGH CVEs
       - name: Run Trivy Vulnerability Scanner Gate (App Image)
         uses: aquasecurity/trivy-action@18f2510ee396bbf400402947b394f2dd8c87dbb0 # v0.29.0
         with:
           input: /tmp/images/algolens-app.tar
           format: "table"
-          exit-code: "1" # Non-zero blocks release on CRITICAL or HIGH CVEs
+          exit-code: "1"
           ignore-unfixed: true
           severity: "CRITICAL,HIGH"
 
-      # Step 3B: Security Gate — Scan Java Worker image for CRITICAL and HIGH CVEs
       - name: Run Trivy Vulnerability Scanner Gate (Worker Image)
         uses: aquasecurity/trivy-action@18f2510ee396bbf400402947b394f2dd8c87dbb0 # v0.29.0
         with:
           input: /tmp/images/algolens-worker.tar
           format: "table"
-          exit-code: "1" # Non-zero blocks release on CRITICAL or HIGH CVEs
+          exit-code: "1"
           ignore-unfixed: true
           severity: "CRITICAL,HIGH"
 
-      # Step 4: Upload scanned & verified image archives only after Trivy passes
       - name: Upload Scanned Image Artifacts
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
@@ -132,11 +131,150 @@ jobs:
           retention-days: 1
 
   # -----------------------------------------------------------------------
-  # Job 3: Dedicated GHCR Publishing
-  # Downloads the exact scanned artifacts from Job 2; tags & pushes without rebuilding.
-  # Isolated job with packages:write; runs ONLY on main branch after validate & scan pass.
+  # Job 3: Push to AWS ECR
+  # Runs ONLY on main branch push after validate & docker-scan pass.
+  # Uses OIDC federation — no long-lived AWS credentials stored in GitHub.
   # -----------------------------------------------------------------------
-  publish:
+  push-ecr:
+    name: Push Images to AWS ECR
+    needs: [validate, docker-scan]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # Required for OIDC AWS federation
+    outputs:
+      image-tag: ${{ steps.image-tag.outputs.tag }}
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure AWS Credentials (OIDC — no long-lived keys)
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@062b18b96a7aff071d4dc91bc00c4c1a7945b076 # v2.0.1
+
+      - name: Compute Immutable Image Tag (git SHA)
+        id: image-tag
+        run: echo "tag=sha-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Download Scanned Image Artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: algolens-scanned-images
+          path: /tmp/images
+
+      - name: Load Verified Image Archives
+        run: |
+          docker load -i /tmp/images/algolens-app.tar
+          docker load -i /tmp/images/algolens-worker.tar
+
+      - name: Tag and Push App Image to ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ steps.image-tag.outputs.tag }}
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+        run: |
+          APP_REPO="${ECR_REGISTRY}/algolens"
+          docker tag algolens:scan "${APP_REPO}:${IMAGE_TAG}"
+          docker tag algolens:scan "${APP_REPO}:latest"
+          docker push "${APP_REPO}:${IMAGE_TAG}"
+          docker push "${APP_REPO}:latest"
+
+      - name: Tag and Push Worker Image to ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ steps.image-tag.outputs.tag }}
+        run: |
+          WORKER_REPO="${ECR_REGISTRY}/algolens-worker"
+          docker tag algolens-worker:scan "${WORKER_REPO}:${IMAGE_TAG}"
+          docker tag algolens-worker:scan "${WORKER_REPO}:latest"
+          docker push "${WORKER_REPO}:${IMAGE_TAG}"
+          docker push "${WORKER_REPO}:latest"
+
+  # -----------------------------------------------------------------------
+  # Job 4: Deploy to AWS EKS
+  # Runs only after ECR push succeeds. Updates the kustomize image tag and
+  # rolls out the deployment with zero-downtime RollingUpdate.
+  # -----------------------------------------------------------------------
+  deploy-eks:
+    name: Deploy to AWS EKS
+    needs: push-ecr
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGE_TAG: ${{ needs.push-ecr.outputs.image-tag }}
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Update kubeconfig for EKS Cluster
+        run: |
+          aws eks update-kubeconfig \
+            --region "${{ secrets.AWS_REGION }}" \
+            --name "${{ secrets.EKS_CLUSTER_NAME }}"
+
+      - name: Install Kustomize
+        uses: imranismail/setup-kustomize@2ba527d4d055ab63514ba50a99456fc35684947f # v2.1.0
+
+      - name: Render and Validate Manifests (dry-run)
+        env:
+          ECR_REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com
+        run: |
+          # Pin both images to the exact immutable SHA tag for this release
+          cd k8s/base
+          kustomize edit set image \
+            "algolens=${ECR_REGISTRY}/algolens:${IMAGE_TAG}" \
+            "algolens-java-worker=${ECR_REGISTRY}/algolens-worker:${IMAGE_TAG}"
+          cd ../..
+          kubectl apply --dry-run=server -k k8s/base
+
+      - name: Apply Kubernetes Manifests
+        env:
+          ECR_REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com
+        run: |
+          cd k8s/base
+          kustomize edit set image \
+            "algolens=${ECR_REGISTRY}/algolens:${IMAGE_TAG}" \
+            "algolens-java-worker=${ECR_REGISTRY}/algolens-worker:${IMAGE_TAG}"
+          cd ../..
+          kubectl apply -k k8s/base
+
+      - name: Wait for Rollout to Complete
+        run: |
+          kubectl rollout status deployment/algolens-deployment \
+            -n algolens --timeout=180s
+          kubectl rollout status deployment/algolens-java-worker \
+            -n algolens --timeout=120s
+
+      - name: Verify Health After Deploy
+        run: |
+          echo "=== Pods ==="
+          kubectl get pods -n algolens
+          echo "=== HPA ==="
+          kubectl get hpa -n algolens
+          echo "=== Ingress ==="
+          kubectl get ingress -n algolens
+
+  # -----------------------------------------------------------------------
+  # Job 5: Publish to GHCR (optional mirror alongside ECR)
+  # -----------------------------------------------------------------------
+  publish-ghcr:
     name: Publish Container Images to GHCR
     needs: [validate, docker-scan]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -159,7 +297,7 @@ jobs:
           docker load -i /tmp/images/algolens-app.tar
           docker load -i /tmp/images/algolens-worker.tar
 
-      - name: Extract Docker Metadata (App Tags & Labels)
+      - name: Extract Docker Metadata (App)
         id: meta-app
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
@@ -169,7 +307,7 @@ jobs:
             type=ref,event=branch
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
 
-      - name: Extract Docker Metadata (Worker Tags & Labels)
+      - name: Extract Docker Metadata (Worker)
         id: meta-worker
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
@@ -179,25 +317,23 @@ jobs:
             type=ref,event=branch
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
 
-      - name: Log in to GitHub Container Registry (GHCR)
+      - name: Log in to GitHub Container Registry
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Tag and Push Scanned App Image Artifact
+      - name: Tag and Push App Image to GHCR
         run: |
           for tag in ${{ steps.meta-app.outputs.tags }}; do
-            echo "Tagging and pushing App Image: $tag"
             docker tag algolens:scan "$tag"
             docker push "$tag"
           done
 
-      - name: Tag and Push Scanned Worker Image Artifact
+      - name: Tag and Push Worker Image to GHCR
         run: |
           for tag in ${{ steps.meta-worker.outputs.tags }}; do
-            echo "Tagging and pushing Worker Image: $tag"
             docker tag algolens-worker:scan "$tag"
             docker push "$tag"
           done

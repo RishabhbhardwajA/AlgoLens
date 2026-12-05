@@ -1,12 +1,14 @@
 import type { Request, Response, NextFunction } from "express";
+import { z } from "zod";
+import {
+  EMAIL_REGEX,
+  URL_REGEX,
+  type ValidationErrorDetail,
+  validateZodRequest,
+} from "./zodMiddleware.js";
 
-export interface ValidationErrorDetail {
-  field: string;
-  message: string;
-}
-
-export const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-export const URL_REGEX = /^https?:\/\/.+$/;
+export type { ValidationErrorDetail };
+export { EMAIL_REGEX, URL_REGEX };
 
 export function createValidator(
   validatorFn: (req: Request) => ValidationErrorDetail[] | Promise<ValidationErrorDetail[]>
@@ -28,171 +30,127 @@ export function createValidator(
   };
 }
 
-export const validateRegister = createValidator((req: Request) => {
-  const errors: ValidationErrorDetail[] = [];
-  const { name, email, password, confirmPassword } = req.body;
+const emailSchema = (requiredMsg = "Please provide a valid email address.") =>
+  z
+    .string({ error: requiredMsg })
+    .trim()
+    .min(1, requiredMsg)
+    .max(254, "Email address cannot exceed 254 characters.")
+    .regex(EMAIL_REGEX, requiredMsg);
 
-  if (!name || typeof name !== "string" || name.trim().length < 2) {
-    errors.push({ field: "name", message: "Name must be at least 2 characters long." });
-  } else if (name.trim().length > 60) {
-    errors.push({ field: "name", message: "Name cannot exceed 60 characters." });
-  }
+function strongPasswordSchema(fieldLabel: string) {
+  return z
+    .string({ error: `${fieldLabel} is required.` })
+    .min(8, `${fieldLabel} must be at least 8 characters long.`)
+    .max(128, `${fieldLabel} cannot exceed 128 characters.`)
+    .refine(
+      (val) => /[A-Za-z]/.test(val) && /[0-9]/.test(val),
+      `${fieldLabel} must contain at least one letter and one number.`
+    );
+}
 
-  if (!email || typeof email !== "string" || !EMAIL_REGEX.test(email.trim())) {
-    errors.push({ field: "email", message: "Please provide a valid email address (e.g., student@university.edu)." });
-  }
-
-  if (!password || typeof password !== "string") {
-    errors.push({ field: "password", message: "Password is required." });
-  } else {
-    if (password.length < 8) {
-      errors.push({ field: "password", message: "Password must be at least 8 characters long." });
-    } else if (password.length > 128) {
-      errors.push({ field: "password", message: "Password cannot exceed 128 characters." });
-    } else if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
-      errors.push({
-        field: "password",
-        message: "Password must contain at least one letter and one number for security.",
+const registerSchema = z
+  .strictObject({
+    name: z
+      .string({ error: "Name must be at least 2 characters long." })
+      .trim()
+      .min(2, "Name must be at least 2 characters long.")
+      .max(60, "Name cannot exceed 60 characters."),
+    email: emailSchema("Please provide a valid email address (e.g., student@university.edu)."),
+    password: strongPasswordSchema("Password"),
+    confirmPassword: z.string({ error: "Passwords do not match." }),
+  })
+  .superRefine((data, ctx) => {
+    if (data.confirmPassword !== data.password) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["confirmPassword"],
+        message: "Passwords do not match.",
       });
     }
-  }
+  });
 
-  if (confirmPassword === undefined || typeof confirmPassword !== "string" || confirmPassword !== password) {
-    errors.push({ field: "confirmPassword", message: "Passwords do not match." });
-  }
-
-  return errors;
+const verifyOtpSchema = z.strictObject({
+  email: emailSchema("Please provide a valid email address."),
+  otp: z
+    .string({ error: "Please enter the valid 6-digit verification code." })
+    .trim()
+    .regex(/^\d{6}$/, "Please enter the valid 6-digit verification code."),
 });
 
-export const validateVerifyOtp = createValidator((req: Request) => {
-  const errors: ValidationErrorDetail[] = [];
-  const { email, otp } = req.body;
-
-  if (!email || typeof email !== "string" || !EMAIL_REGEX.test(email.trim())) {
-    errors.push({ field: "email", message: "Please provide a valid email address." });
-  }
-
-  if (!otp || typeof otp !== "string" || !/^\d{6}$/.test(otp.trim())) {
-    errors.push({ field: "otp", message: "Please enter the valid 6-digit verification code." });
-  }
-
-  return errors;
+const resendOtpSchema = z.strictObject({
+  email: emailSchema("Please provide a valid email address."),
 });
 
-export const validateResendOtp = createValidator((req: Request) => {
-  const errors: ValidationErrorDetail[] = [];
-  const { email } = req.body;
-
-  if (!email || typeof email !== "string" || !EMAIL_REGEX.test(email.trim())) {
-    errors.push({ field: "email", message: "Please provide a valid email address." });
-  }
-
-  return errors;
+const loginSchema = z.strictObject({
+  email: z
+    .string({ error: "Email address is required." })
+    .trim()
+    .min(1, "Email address is required.")
+    .max(254, "Please provide a valid email address.")
+    .regex(EMAIL_REGEX, "Please provide a valid email address."),
+  password: z
+    .string({ error: "Password is required." })
+    .min(1, "Password is required.")
+    .max(128, "Password cannot exceed 128 characters."),
 });
 
-export const validateLogin = createValidator((req: Request) => {
-  const errors: ValidationErrorDetail[] = [];
-  const { email, password } = req.body;
-
-  if (!email || typeof email !== "string" || !email.trim()) {
-    errors.push({ field: "email", message: "Email address is required." });
-  } else if (email.trim().length > 254 || !EMAIL_REGEX.test(email.trim())) {
-    errors.push({ field: "email", message: "Please provide a valid email address." });
-  }
-
-  if (!password || typeof password !== "string" || !password) {
-    errors.push({ field: "password", message: "Password is required." });
-  } else if (password.length > 128) {
-    errors.push({ field: "password", message: "Password cannot exceed 128 characters." });
-  }
-
-  return errors;
+const profileUpdateSchema = z.strictObject({
+  name: z
+    .string({ error: "Name must be at least 2 characters long." })
+    .trim()
+    .min(2, "Name must be at least 2 characters long.")
+    .max(60, "Name cannot exceed 60 characters.")
+    .optional(),
+  bio: z
+    .string({ error: "Bio must be a string." })
+    .max(300, "Bio cannot exceed 300 characters.")
+    .optional(),
+  avatar_url: z
+    .string({ error: "Avatar URL must be a string." })
+    .refine(
+      (val) => val === "" || (val.length <= 500 && URL_REGEX.test(val.trim())),
+      "Avatar must be a valid HTTP or HTTPS image URL."
+    )
+    .optional(),
 });
 
-export const validateProfileUpdate = createValidator((req: Request) => {
-  const errors: ValidationErrorDetail[] = [];
-  const { name, bio, avatar_url } = req.body;
-
-  if (name !== undefined) {
-    if (typeof name !== "string" || name.trim().length < 2) {
-      errors.push({ field: "name", message: "Name must be at least 2 characters long." });
-    } else if (name.trim().length > 60) {
-      errors.push({ field: "name", message: "Name cannot exceed 60 characters." });
+const changePasswordSchema = z
+  .strictObject({
+    currentPassword: z
+      .string({ error: "Current password is required." })
+      .min(1, "Current password is required.")
+      .max(128, "Current password cannot exceed 128 characters."),
+    newPassword: strongPasswordSchema("New password"),
+  })
+  .superRefine((data, ctx) => {
+    if (data.newPassword === data.currentPassword) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["newPassword"],
+        message: "New password cannot be the same as the current password.",
+      });
     }
-  }
+  });
 
-  if (bio !== undefined) {
-    if (typeof bio !== "string") {
-      errors.push({ field: "bio", message: "Bio must be a string." });
-    } else if (bio.length > 300) {
-      errors.push({ field: "bio", message: "Bio cannot exceed 300 characters." });
-    }
-  }
-
-  if (avatar_url !== undefined) {
-    if (typeof avatar_url !== "string") {
-      errors.push({ field: "avatar_url", message: "Avatar URL must be a string." });
-    } else if (avatar_url !== "") {
-      if (avatar_url.length > 500 || !URL_REGEX.test(avatar_url.trim())) {
-        errors.push({ field: "avatar_url", message: "Avatar must be a valid HTTP or HTTPS image URL." });
-      }
-    }
-  }
-
-  return errors;
+const forgotPasswordSchema = z.strictObject({
+  email: emailSchema("A valid email address is required."),
 });
 
-export const validateChangePassword = createValidator((req: Request) => {
-  const errors: ValidationErrorDetail[] = [];
-  const { currentPassword, newPassword } = req.body;
-
-  if (!currentPassword || typeof currentPassword !== "string" || currentPassword.length > 128) {
-    errors.push({ field: "currentPassword", message: "Current password is required." });
-  }
-
-  if (!newPassword || typeof newPassword !== "string") {
-    errors.push({ field: "newPassword", message: "New password is required." });
-  } else {
-    if (newPassword.length < 8) {
-      errors.push({ field: "newPassword", message: "New password must be at least 8 characters long." });
-    } else if (newPassword.length > 128) {
-      errors.push({ field: "newPassword", message: "New password cannot exceed 128 characters." });
-    } else if (newPassword === currentPassword) {
-      errors.push({ field: "newPassword", message: "New password cannot be the same as the current password." });
-    } else if (!/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
-      errors.push({ field: "newPassword", message: "New password must contain both letters and numbers." });
-    }
-  }
-
-  return errors;
+const resetPasswordSchema = z.strictObject({
+  token: z
+    .string({ error: "Password reset token is required." })
+    .trim()
+    .min(1, "Password reset token is required.")
+    .max(256, "Password reset token is invalid."),
+  newPassword: strongPasswordSchema("New password"),
 });
 
-export const validateForgotPassword = createValidator((req: Request) => {
-  const errors: ValidationErrorDetail[] = [];
-  const { email } = req.body;
-
-  if (!email || typeof email !== "string" || email.trim().length > 254 || !EMAIL_REGEX.test(email.trim())) {
-    errors.push({ field: "email", message: "A valid email address is required." });
-  }
-
-  return errors;
-});
-
-export const validateResetPassword = createValidator((req: Request) => {
-  const errors: ValidationErrorDetail[] = [];
-  const { token, newPassword } = req.body;
-
-  if (!token || typeof token !== "string" || token.trim().length === 0 || token.trim().length > 256) {
-    errors.push({ field: "token", message: "Password reset token is required." });
-  }
-
-  if (!newPassword || typeof newPassword !== "string" || newPassword.length < 8) {
-    errors.push({ field: "newPassword", message: "New password must be at least 8 characters long." });
-  } else if (newPassword.length > 128) {
-    errors.push({ field: "newPassword", message: "New password cannot exceed 128 characters." });
-  } else if (!/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
-    errors.push({ field: "newPassword", message: "New password must contain at least one letter and one number." });
-  }
-
-  return errors;
-});
+export const validateRegister = validateZodRequest({ body: registerSchema });
+export const validateVerifyOtp = validateZodRequest({ body: verifyOtpSchema });
+export const validateResendOtp = validateZodRequest({ body: resendOtpSchema });
+export const validateLogin = validateZodRequest({ body: loginSchema });
+export const validateProfileUpdate = validateZodRequest({ body: profileUpdateSchema });
+export const validateChangePassword = validateZodRequest({ body: changePasswordSchema });
+export const validateForgotPassword = validateZodRequest({ body: forgotPasswordSchema });
+export const validateResetPassword = validateZodRequest({ body: resetPasswordSchema });

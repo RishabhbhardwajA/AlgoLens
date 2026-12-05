@@ -40,6 +40,10 @@ export interface AppConfig {
   JWT_SECRET: string;
   CLIENT_URL: string;
   PUBLIC_APP_URL: string;
+  DATABASE_URL?: string;
+  TEST_DATABASE_URL?: string;
+  DB_POOL_MAX: number;
+  DB_SSL: boolean;
   DATABASE_PATH?: string;
   JUDGE0_API_URL?: string;
   JUDGE0_API_KEY?: string;
@@ -73,12 +77,23 @@ export function validateEnvironment(env: NodeJS.ProcessEnv = process.env): AppCo
   const nodeEnv = env.NODE_ENV || "development";
   const isProduction = nodeEnv === "production";
   const port = parseInt(env.PORT || "5000", 10);
-  const clientUrl = env.CLIENT_URL || "http://localhost:5173";
-  const publicAppUrl = (env.PUBLIC_APP_URL?.trim() || clientUrl).replace(/\/+$/, "");
-  const databasePath = env.DATABASE_PATH;
-
   const rawSecret = env.JWT_SECRET?.trim();
   const executionRole: "api" | "worker" = env.EXECUTION_ROLE === "worker" ? "worker" : "api";
+  const clientUrl = env.CLIENT_URL || "http://localhost:5173";
+  const publicAppUrl = (env.PUBLIC_APP_URL?.trim() || clientUrl).replace(/\/+$/, "");
+  const databaseUrl = executionRole !== "worker" ? env.DATABASE_URL?.trim() : undefined;
+  const testDatabaseUrl = executionRole !== "worker" ? env.TEST_DATABASE_URL?.trim() : undefined;
+  const parsedPoolMax = parseInt(env.DB_POOL_MAX || "10", 10);
+  const dbPoolMax =
+    Number.isFinite(parsedPoolMax) && parsedPoolMax >= 1 ? Math.min(parsedPoolMax, 50) : 10;
+  const dbSsl =
+    env.DB_SSL === "true" ||
+    Boolean(
+      databaseUrl &&
+        (/sslmode=(require|verify-ca|verify-full)/i.test(databaseUrl) ||
+          /\.(neon\.tech|supabase\.co|supabase\.com)/i.test(databaseUrl))
+    );
+  const databasePath = env.DATABASE_PATH;
 
   if (isProduction) {
     // Only API role requires JWT secrets; worker runs with zero application secrets
@@ -171,6 +186,10 @@ export function validateEnvironment(env: NodeJS.ProcessEnv = process.env): AppCo
     JWT_SECRET: jwtSecret,
     CLIENT_URL: clientUrl,
     PUBLIC_APP_URL: publicAppUrl,
+    DATABASE_URL: databaseUrl,
+    TEST_DATABASE_URL: testDatabaseUrl,
+    DB_POOL_MAX: dbPoolMax,
+    DB_SSL: dbSsl,
     DATABASE_PATH: databasePath,
     JUDGE0_API_URL: judge0Url,
     JUDGE0_API_KEY: judge0Key,

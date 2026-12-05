@@ -65,8 +65,7 @@ RUN apk add --no-cache dumb-init && \
            /opt/yarn*
 
 ENV NODE_ENV=production \
-    PORT=5000 \
-    DATABASE_PATH=/app/backend/data/algolens.db
+    PORT=5000
 
 WORKDIR /app
 
@@ -79,8 +78,9 @@ COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=prod-deps --chown=node:node /app/package.json ./package.json
 COPY --from=prod-deps --chown=node:node /app/backend/package.json ./backend/package.json
 
-# Copy compiled production artifacts from builder stage
+# Copy compiled production artifacts and Drizzle PostgreSQL migrations from builder stage
 COPY --from=builder --chown=node:node /app/backend/dist ./backend/dist
+COPY --from=builder --chown=node:node /app/backend/drizzle ./backend/drizzle
 COPY --from=builder --chown=node:node /app/frontend/dist ./frontend/dist
 
 # Switch to non-root node user (UID 1000) for security hardening
@@ -90,7 +90,8 @@ USER node
 EXPOSE 5000
 
 # Container healthcheck querying lightweight /api/health endpoint
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+# start-period=20s allows time for Postgres connection pool to initialize
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget -qO- http://localhost:5000/api/health || exit 1
 
 # Forward shutdown signals (SIGTERM) gracefully to Express and SQLite WAL checkpoint

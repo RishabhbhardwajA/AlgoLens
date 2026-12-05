@@ -13,9 +13,10 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
   }
 
   if (err.type === "entity.too.large" || err.status === 413) {
+    const limitKb = typeof err.limit === "number" ? Math.max(1, Math.round(err.limit / 1024)) : 256;
     return res.status(413).json({
       error: "PayloadTooLarge",
-      message: "Request payload exceeds the maximum permitted server size (256 KB).",
+      message: `Request payload exceeds the maximum permitted server size (${limitKb} KB).`,
     });
   }
 
@@ -58,10 +59,31 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
     });
   }
 
-  if (err.message && err.message.includes("UNIQUE constraint failed")) {
+  if (
+    err.code === "23505" ||
+    (typeof err.message === "string" && err.message.includes("UNIQUE constraint failed"))
+  ) {
     return res.status(409).json({
       error: "Conflict",
       message: "A record with this unique identifier or email already exists.",
+    });
+  }
+
+  if (err.code === "22P02") {
+    return res.status(400).json({
+      error: "Bad Request",
+      message: "Invalid identifier or input format.",
+    });
+  }
+
+  if (
+    err.code === "57014" ||
+    err.code === "53300" ||
+    (typeof err.code === "string" && err.code.startsWith("08"))
+  ) {
+    return res.status(503).json({
+      error: "ServiceUnavailable",
+      message: "Database connection is temporarily busy or unavailable. Please retry.",
     });
   }
 

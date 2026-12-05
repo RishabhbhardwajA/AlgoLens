@@ -14,6 +14,7 @@ import { requestLogger } from "./middleware/logger.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 
 export const app = express();
+app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
 // Security and Logging
@@ -43,12 +44,23 @@ app.use(
       return callback(null, false);
     },
     credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    maxAge: 600,
   })
 );
 
-// Bounded Body Parsing & Sanitization (256kb ceiling prevents large JSON memory spikes)
-app.use(express.json({ limit: "256kb" }));
-app.use(express.urlencoded({ extended: true, limit: "256kb" }));
+// Scoped Body Parsing & Sanitization:
+// Keep 256kb limit for code execution, saved snippets, and AI trace/edge-case payloads,
+// while enforcing a strict 10kb limit on /api/auth and general lightweight routes.
+const largeJsonParser = express.json({ limit: "256kb" });
+const largeUrlEncodedParser = express.urlencoded({ extended: true, limit: "256kb" });
+const standardJsonParser = express.json({ limit: "10kb" });
+const standardUrlEncodedParser = express.urlencoded({ extended: true, limit: "10kb" });
+
+app.use(["/api/execution", "/api/user/snippets", "/api/gemini"], largeJsonParser, largeUrlEncodedParser);
+app.use(standardJsonParser);
+app.use(standardUrlEncodedParser);
 app.use(sanitizeBody);
 
 // Passport Auth

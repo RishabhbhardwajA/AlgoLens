@@ -3,13 +3,19 @@ import authRoutes from "./authRoutes.js";
 import userRoutes from "./userRoutes.js";
 import executionRoutes from "./executionRoutes.js";
 import geminiRoutes from "./geminiRoutes.js";
+import { checkDatabaseHealth } from "../db/connection.js";
 
 const router = Router();
 
-router.get("/health", (_req: Request, res: Response) => {
-  res.json({
-    status: "ok",
+router.get("/health", async (_req: Request, res: Response) => {
+  const dbHealth = await checkDatabaseHealth();
+  res.status(dbHealth.ok ? 200 : 503).json({
+    status: dbHealth.ok ? "ok" : "degraded",
     service: "AlgoLens Modular API",
+    database: {
+      connected: dbHealth.ok,
+      driver: dbHealth.driver,
+    },
     security: "OWASP-compliant headers, rate-limiting & bcrypt/JWT active",
     timestamp: new Date().toISOString(),
   });
