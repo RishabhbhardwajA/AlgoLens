@@ -1,0 +1,20 @@
+{
+    "rewrites": [
+        {
+            "source": "/api/:path*",
+            "destination": "https://algolens-73ck.onrender.com/api/:path*"
+        },
+        {
+            "source": "/sitemap.xml",
+            "destination": "https://algolens-73ck.onrender.com/sitemap.xml"
+        },
+        {
+            "source": "/robots.txt",
+            "destination": "https://algolens-73ck.onrender.com/robots.txt"
+        },
+        {
+            "source": "/(.*)",
+            "destination": "/index.html"
+        }
+    ]
+}
