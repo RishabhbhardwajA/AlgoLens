@@ -47,9 +47,5 @@ README.md
 .DS_Store
 Thumbs.db
 
-# Test files — not needed in production image
-frontend/tests/
-backend/tests/
-
 # GitHub Actions
 .github/
