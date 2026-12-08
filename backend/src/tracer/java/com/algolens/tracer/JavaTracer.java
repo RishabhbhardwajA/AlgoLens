@@ -65,29 +65,326 @@ public class JavaTracer {
         this.maxSteps = maxSteps;
     }
 
+    private static final byte[] JDWP_HANDSHAKE_BYTES =
+        "JDWP-Handshake".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    private static final long JDWP_ACCEPT_DEADLINE_MS = 12_000L;
+    private static final int JDWP_SOCKET_HANDSHAKE_TIMEOUT_MS = 1_500;
+
+    /**
+     * Launch the target JVM directly over a loopback-only (127.0.0.1) JDWP socket and
+     * validate the exact 14-byte JDWP handshake on each incoming connection. Any non-JDWP
+     * peer (such as a container port probe sending HTTP/random bytes) is rejected cleanly
+     * while the server socket continues waiting for the real child JVM.
+     */
+    private VirtualMachine launchTargetVmWithLoopbackHandshake() throws Exception {
+        java.net.InetAddress loopback = java.net.InetAddress.getByAddress(new byte[] { 127, 0, 0, 1 });
+        java.net.ServerSocket serverSocket = new java.net.ServerSocket();
+        Process process = null;
+        try {
+            serverSocket.setReuseAddress(false);
+            serverSocket.bind(new java.net.InetSocketAddress(loopback, 0), 16);
+            serverSocket.setSoTimeout(150);
+            int port = serverSocket.getLocalPort();
+
+            String javaHome = System.getProperty("java.home", "");
+            boolean isWindows = System.getProperty("os.name", "")
+                .toLowerCase(Locale.ROOT)
+                .contains("win");
+            java.nio.file.Path javaBin = java.nio.file.Paths.get(
+                javaHome,
+                "bin",
+                isWindows ? "java.exe" : "java"
+            );
+            String javaExec = java.nio.file.Files.exists(javaBin) ? javaBin.toString() : "java";
+
+            List<String> command = new ArrayList<>();
+            command.add(javaExec);
+            command.add("-Xmx64m");
+            command.add("-XX:+UseSerialGC");
+            command.add("-XX:TieredStopAtLevel=1");
+            command.add("-XX:MaxRAM=128m");
+            command.add("-Dfile.encoding=UTF-8");
+            command.add("-agentlib:jdwp=transport=dt_socket,server=n,suspend=y,address=127.0.0.1:" + port);
+            command.add("-cp");
+            command.add(classPath);
+            command.add(mainClass);
+
+            ProcessBuilder pb = new ProcessBuilder(command);
+            Map<String, String> env = pb.environment();
+            env.remove("JAVA_TOOL_OPTIONS");
+            env.remove("_JAVA_OPTIONS");
+            env.remove("JDK_JAVA_OPTIONS");
+
+            process = pb.start();
+
+            long deadline = System.currentTimeMillis() + JDWP_ACCEPT_DEADLINE_MS;
+            String lastRejectedNote = null;
+
+            while (true) {
+                if (System.currentTimeMillis() > deadline) {
+                    throw new IOException(
+                        "Timed out waiting for target VM JDWP handshake on 127.0.0.1:" + port
+                        + (lastRejectedNote != null ? " (" + lastRejectedNote + ")" : "")
+                    );
+                }
+
+                java.net.Socket client = null;
+                try {
+                    client = serverSocket.accept();
+                } catch (java.net.SocketTimeoutException timeout) {
+                    if (!process.isAlive()) {
+                        String processOutput = drainStartupProcessOutput(process);
+                        throw new IOException(
+                            "Target VM exited before JDWP handshake (exit=" + process.exitValue() + ")"
+                            + (processOutput.isEmpty() ? "" : ": " + processOutput)
+                            + (lastRejectedNote != null ? " [" + lastRejectedNote + "]" : "")
+                        );
+                    }
+                    continue;
+                }
+
+                try {
+                    performJdwpHandshake(client);
+                    client.setSoTimeout(0);
+                } catch (IOException rejected) {
+                    lastRejectedNote = "rejected non-JDWP peer " + client.getRemoteSocketAddress()
+                        + ": " + rejected.getMessage();
+                    closeSocketQuietly(client);
+                    continue;
+                }
+
+                com.sun.jdi.connect.spi.Connection connection = new LoopbackSocketConnection(client);
+                try {
+                    VirtualMachine attachedVm = Bootstrap.virtualMachineManager()
+                        .createVirtualMachine(connection, process);
+                    process = null;
+                    return attachedVm;
+                } catch (IOException | RuntimeException attachErr) {
+                    closeConnectionQuietly(connection);
+                    throw attachErr;
+                }
+            }
+        } finally {
+            closeServerSocketQuietly(serverSocket);
+            if (process != null) {
+                destroyProcessTreeQuietly(process);
+            }
+        }
+    }
+
+    private void performJdwpHandshake(java.net.Socket client) throws IOException {
+        client.setTcpNoDelay(true);
+        client.setSoTimeout(JDWP_SOCKET_HANDSHAKE_TIMEOUT_MS);
+
+        OutputStream out = client.getOutputStream();
+        out.write(JDWP_HANDSHAKE_BYTES);
+        out.flush();
+
+        InputStream in = client.getInputStream();
+        byte[] received = new byte[JDWP_HANDSHAKE_BYTES.length];
+        int offset = 0;
+        while (offset < JDWP_HANDSHAKE_BYTES.length) {
+            int n = in.read(received, offset, JDWP_HANDSHAKE_BYTES.length - offset);
+            if (n < 0) {
+                throw new IOException("premature EOF after " + offset + " bytes");
+            }
+            offset += n;
+        }
+
+        if (!Arrays.equals(received, JDWP_HANDSHAKE_BYTES)) {
+            throw new IOException("unexpected handshake bytes: " + sanitizeJdwpPreview(received));
+        }
+    }
+
+    private static String sanitizeJdwpPreview(byte[] data) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < data.length; i++) {
+            int b = data[i] & 0xFF;
+            if (b >= 32 && b <= 126) {
+                sb.append((char) b);
+            } else {
+                sb.append(String.format("\\x%02x", b));
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String drainStartupProcessOutput(Process process) {
+        StringBuilder sb = new StringBuilder();
+        try (InputStream err = process.getErrorStream();
+             InputStream out = process.getInputStream()) {
+            byte[] buf = new byte[1024];
+            int total = 0;
+            int n;
+            while (total < 2048 && (n = err.read(buf, 0, Math.min(buf.length, 2048 - total))) > 0) {
+                sb.append(new String(buf, 0, n, java.nio.charset.StandardCharsets.UTF_8));
+                total += n;
+            }
+            while (total < 2048 && (n = out.read(buf, 0, Math.min(buf.length, 2048 - total))) > 0) {
+                sb.append(new String(buf, 0, n, java.nio.charset.StandardCharsets.UTF_8));
+                total += n;
+            }
+        } catch (IOException ignored) {}
+        return sb.toString().trim();
+    }
+
+    private static void closeSocketQuietly(java.net.Socket socket) {
+        if (socket != null) {
+            try { socket.close(); } catch (IOException ignored) {}
+        }
+    }
+
+    private static void closeServerSocketQuietly(java.net.ServerSocket serverSocket) {
+        if (serverSocket != null) {
+            try { serverSocket.close(); } catch (IOException ignored) {}
+        }
+    }
+
+    private static void closeConnectionQuietly(com.sun.jdi.connect.spi.Connection connection) {
+        if (connection != null) {
+            try { connection.close(); } catch (IOException ignored) {}
+        }
+    }
+
+    private static void destroyProcessTreeQuietly(Process process) {
+        try {
+            process.descendants().forEach(ProcessHandle::destroyForcibly);
+        } catch (Exception ignored) {}
+        try {
+            process.destroyForcibly();
+        } catch (Exception ignored) {}
+    }
+
+    private static final class LoopbackSocketConnection extends com.sun.jdi.connect.spi.Connection {
+        private final java.net.Socket socket;
+        private final InputStream socketInput;
+        private final OutputStream socketOutput;
+        private final Object receiveLock = new Object();
+        private final Object sendLock = new Object();
+        private final Object closeLock = new Object();
+        private boolean closed = false;
+
+        LoopbackSocketConnection(java.net.Socket socket) throws IOException {
+            this.socket = socket;
+            this.socket.setTcpNoDelay(true);
+            this.socketInput = socket.getInputStream();
+            this.socketOutput = socket.getOutputStream();
+        }
+
+        @Override
+        public void close() throws IOException {
+            synchronized (closeLock) {
+                if (closed) {
+                    return;
+                }
+                closed = true;
+                try { socketOutput.close(); } catch (IOException ignored) {}
+                try { socketInput.close(); } catch (IOException ignored) {}
+                socket.close();
+            }
+        }
+
+        @Override
+        public boolean isOpen() {
+            synchronized (closeLock) {
+                return !closed;
+            }
+        }
+
+        @Override
+        public byte[] readPacket() throws IOException {
+            if (!isOpen()) {
+                throw new com.sun.jdi.connect.spi.ClosedConnectionException("connection is closed");
+            }
+            synchronized (receiveLock) {
+                int b1, b2, b3, b4;
+                try {
+                    b1 = socketInput.read();
+                    if (b1 < 0) {
+                        return new byte[0];
+                    }
+                    b2 = socketInput.read();
+                    b3 = socketInput.read();
+                    b4 = socketInput.read();
+                } catch (IOException ioe) {
+                    if (!isOpen()) {
+                        throw new com.sun.jdi.connect.spi.ClosedConnectionException("connection is closed");
+                    }
+                    throw ioe;
+                }
+                if (b2 < 0 || b3 < 0 || b4 < 0) {
+                    throw new IOException("protocol error - premature EOF");
+                }
+
+                int len = ((b1 & 0xFF) << 24)
+                    | ((b2 & 0xFF) << 16)
+                    | ((b3 & 0xFF) << 8)
+                    | (b4 & 0xFF);
+                if (len < 0) {
+                    throw new IOException("protocol error - invalid length");
+                }
+
+                byte[] pkt = new byte[len];
+                pkt[0] = (byte) b1;
+                pkt[1] = (byte) b2;
+                pkt[2] = (byte) b3;
+                pkt[3] = (byte) b4;
+
+                int off = 4;
+                while (off < len) {
+                    int n;
+                    try {
+                        n = socketInput.read(pkt, off, len - off);
+                    } catch (IOException ioe) {
+                        if (!isOpen()) {
+                            throw new com.sun.jdi.connect.spi.ClosedConnectionException("connection is closed");
+                        }
+                        throw ioe;
+                    }
+                    if (n < 0) {
+                        throw new IOException("protocol error - premature EOF");
+                    }
+                    off += n;
+                }
+                return pkt;
+            }
+        }
+
+        @Override
+        public void writePacket(byte[] pkt) throws IOException {
+            if (!isOpen()) {
+                throw new com.sun.jdi.connect.spi.ClosedConnectionException("connection is closed");
+            }
+            if (pkt.length < 11) {
+                throw new IllegalArgumentException("packet is insufficient size");
+            }
+            int len = ((pkt[0] & 0xFF) << 24)
+                | ((pkt[1] & 0xFF) << 16)
+                | ((pkt[2] & 0xFF) << 8)
+                | (pkt[3] & 0xFF);
+            if (len < 11) {
+                throw new IllegalArgumentException("packet is insufficient size");
+            }
+            if (len > pkt.length) {
+                throw new IllegalArgumentException("length mismatch");
+            }
+            synchronized (sendLock) {
+                try {
+                    socketOutput.write(pkt, 0, len);
+                } catch (IOException ioe) {
+                    if (!isOpen()) {
+                        throw new com.sun.jdi.connect.spi.ClosedConnectionException("connection is closed");
+                    }
+                    throw ioe;
+                }
+            }
+        }
+    }
+
     public void run() {
         VirtualMachine vm = null;
         try {
-            LaunchingConnector connector = findLaunchingConnector();
-            if (connector == null) {
-                emitError("Could not find standard JDI CommandLineLaunch connector.");
-                return;
-            }
-
-            Map<String, Connector.Argument> arguments = connector.defaultArguments();
-            Connector.Argument mainArg = arguments.get("main");
-            if (mainArg == null) {
-                emitError("Connector is missing 'main' launch argument.");
-                return;
-            }
-            mainArg.setValue("-cp \"" + classPath + "\" " + mainClass);
-
-            Connector.Argument optionsArg = arguments.get("options");
-            if (optionsArg != null) {
-                optionsArg.setValue("-Xmx64m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:MaxRAM=128m -Dfile.encoding=UTF-8");
-            }
-
-            vm = connector.launch(arguments);
+            vm = launchTargetVmWithLoopbackHandshake();
             Process process = vm.process();
 
             // Asynchronously capture child process stdout and stderr
