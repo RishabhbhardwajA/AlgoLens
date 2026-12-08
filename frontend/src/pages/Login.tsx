@@ -62,6 +62,7 @@ export default function Login() {
 
           <AuthFormPanel
             initialMode="login"
+            redirectPath={from}
             onSuccessRedirect={() => navigate(from, { replace: true })}
           />
         </div>

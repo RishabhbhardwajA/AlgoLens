@@ -20,12 +20,14 @@ import {
 interface AuthFormPanelProps {
   initialMode?: "login" | "register";
   isModal?: boolean;
+  redirectPath?: string;
   onSuccessRedirect?: () => void;
 }
 
 export function AuthFormPanel({
   initialMode = "login",
   isModal = false,
+  redirectPath = "/",
   onSuccessRedirect,
 }: AuthFormPanelProps) {
   const {
@@ -34,6 +36,7 @@ export function AuthFormPanel({
     verifyOtp,
     resendOtp,
     clearPendingOtp,
+    checkAuth,
     completeAuthAndResume,
     pendingOtpEmail,
     otpCooldownSeconds,
@@ -118,7 +121,7 @@ export function AuthFormPanel({
     }
   };
 
-  // Listen for Google OAuth Popup Completion Message
+  // Listen for Google OAuth Popup Completion (postMessage, BroadcastChannel, and storage fallback)
   useEffect(() => {
     const trustedOrigins = new Set<string>([window.location.origin]);
     const metaEnv = (import.meta as ImportMeta & {
@@ -144,12 +147,12 @@ export function AuthFormPanel({
       return Boolean(metaEnv?.DEV && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
     };
 
-    const handleOAuthMessage = async (event: MessageEvent) => {
-      if (!isTrustedOrigin(event.origin)) return;
-      if (!oauthPopupRef.current || event.source !== oauthPopupRef.current) return;
-      if (!event.data || typeof event.data !== "object") return;
+    const processOAuthPayload = async (data: unknown) => {
+      if (!data || typeof data !== "object") return;
+      if (oauthOutcomeRef.current !== "none") return;
+      const payload = data as { type?: unknown; errorCode?: unknown; message?: unknown };
 
-      if (event.data.type === "ALGOLENS_OAUTH_SUCCESS") {
+      if (payload.type === "ALGOLENS_OAUTH_SUCCESS") {
         oauthOutcomeRef.current = "success";
         clearOAuthTimers();
         oauthPopupRef.current = null;
@@ -166,24 +169,62 @@ export function AuthFormPanel({
               : "Could not complete Google Sign-In session. Please try again."
           );
         }
-      } else if (event.data.type === "ALGOLENS_OAUTH_ERROR") {
+      } else if (payload.type === "ALGOLENS_OAUTH_ERROR") {
         oauthOutcomeRef.current = "error";
         clearOAuthTimers();
         oauthPopupRef.current = null;
         setGooglePending(false);
         setValidationError(
           mapOAuthErrorMessage(
-            typeof event.data.errorCode === "string" ? event.data.errorCode : undefined,
-            typeof event.data.message === "string" ? event.data.message : undefined
+            typeof payload.errorCode === "string" ? payload.errorCode : undefined,
+            typeof payload.message === "string" ? payload.message : undefined
           )
         );
       }
     };
 
+    const handleOAuthMessage = (event: MessageEvent) => {
+      if (!isTrustedOrigin(event.origin)) return;
+      if (oauthPopupRef.current && event.source && event.source !== oauthPopupRef.current) return;
+      void processOAuthPayload(event.data);
+    };
+
+    const handleStorageEvent = (event: StorageEvent) => {
+      if (event.key !== "algolens_oauth_result" || !event.newValue) return;
+      try {
+        const parsed = JSON.parse(event.newValue) as { payload?: unknown };
+        window.localStorage.removeItem("algolens_oauth_result");
+        void processOAuthPayload(parsed?.payload);
+      } catch {
+        // Ignore malformed storage payload
+      }
+    };
+
+    let channel: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        channel = new BroadcastChannel("algolens_oauth");
+        channel.onmessage = (event: MessageEvent) => {
+          void processOAuthPayload(event.data);
+        };
+      }
+    } catch {
+      channel = null;
+    }
+
     window.addEventListener("message", handleOAuthMessage);
+    window.addEventListener("storage", handleStorageEvent);
     return () => {
       clearOAuthTimers();
       window.removeEventListener("message", handleOAuthMessage);
+      window.removeEventListener("storage", handleStorageEvent);
+      if (channel) {
+        try {
+          channel.close();
+        } catch {
+          // ignore
+        }
+      }
     };
   }, [completeAuthAndResume, onSuccessRedirect]);
 
@@ -204,6 +245,16 @@ export function AuthFormPanel({
       return;
     }
 
+    // Full-page /login and /register flows navigate in the same tab so no popup window appears.
+    if (!isModal) {
+      const targetNext = redirectPath.startsWith("/") && !redirectPath.startsWith("//") ? redirectPath : "/";
+      setGooglePending(true);
+      window.location.assign(
+        `/api/auth/google?mode=redirect&next=${encodeURIComponent(targetNext)}&origin=${encodeURIComponent(window.location.origin)}`
+      );
+      return;
+    }
+
     if (oauthPopupRef.current && !oauthPopupRef.current.closed) {
       oauthPopupRef.current.focus();
       return;
@@ -212,6 +263,12 @@ export function AuthFormPanel({
     clearOAuthTimers();
     oauthOutcomeRef.current = "none";
     setGooglePending(true);
+
+    try {
+      window.localStorage.removeItem("algolens_oauth_result");
+    } catch {
+      // ignore
+    }
 
     const width = 500;
     const height = 620;
@@ -246,21 +303,33 @@ export function AuthFormPanel({
           window.clearInterval(popupPollTimerRef.current);
           popupPollTimerRef.current = null;
         }
-        // Micro-grace period allows a final postMessage on close to settle before showing closed message
-        popupCloseGraceTimerRef.current = window.setTimeout(() => {
+        // Grace period allows postMessage/BroadcastChannel to settle, then verifies cookie directly before reporting cancellation
+        popupCloseGraceTimerRef.current = window.setTimeout(async () => {
           popupCloseGraceTimerRef.current = null;
-          if (oauthOutcomeRef.current === "none") {
-            oauthPopupRef.current = null;
-            setGooglePending(false);
-            if (oauthTimeoutRef.current !== null) {
-              window.clearTimeout(oauthTimeoutRef.current);
-              oauthTimeoutRef.current = null;
-            }
-            setValidationError(
-              "Google Sign-In window was closed before completing authentication. You can try again or sign in with email."
-            );
+          if (oauthOutcomeRef.current !== "none") return;
+
+          oauthPopupRef.current = null;
+          if (oauthTimeoutRef.current !== null) {
+            window.clearTimeout(oauthTimeoutRef.current);
+            oauthTimeoutRef.current = null;
           }
-        }, 250);
+
+          const signedIn = await checkAuth();
+          if (signedIn) {
+            oauthOutcomeRef.current = "success";
+            setGooglePending(false);
+            const ok = await completeAuthAndResume();
+            if (ok && onSuccessRedirect) {
+              onSuccessRedirect();
+            }
+            return;
+          }
+
+          setGooglePending(false);
+          setValidationError(
+            "Google Sign-In window was closed before completing authentication. You can try again or sign in with email."
+          );
+        }, 300);
       }
     }, 400);
 

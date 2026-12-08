@@ -135,18 +135,30 @@ export function renderOAuthPopupHtml(params: {
     <div class="badge">${isSuccess ? "&#10003;" : "!"}</div>
     <h1>${safeTitle}</h1>
     <p>${safeMessage}</p>
-    <a class="btn" href="${safeFallbackHref}" onclick="if(window.opener){window.close();return false;}">Return to AlgoLens</a>
+    <a class="btn" href="${safeFallbackHref}" onclick="try{window.close();}catch(e){}">Return to AlgoLens</a>
   </div>
   <script>
     (function () {
       var payload = ${serializeForScript(payload)};
       var targets = ${serializeForScript(candidateTargets)};
+      var notifiedOpener = false;
       if (window.opener && !window.opener.closed) {
         for (var i = 0; i < targets.length; i++) {
-          try { window.opener.postMessage(payload, targets[i]); } catch (e) {}
+          try { window.opener.postMessage(payload, targets[i]); notifiedOpener = true; } catch (e) {}
         }
-        try { window.close(); } catch (e) {}
-      } else {
+      }
+      try {
+        if (typeof BroadcastChannel !== "undefined") {
+          var bc = new BroadcastChannel("algolens_oauth");
+          bc.postMessage(payload);
+          bc.close();
+        }
+      } catch (e) {}
+      try {
+        localStorage.setItem("algolens_oauth_result", JSON.stringify({ payload: payload, ts: Date.now() }));
+      } catch (e) {}
+      try { window.close(); } catch (e) {}
+      if (!notifiedOpener && window.name !== "AlgoLensGoogleAuth") {
         ${isSuccess ? `window.location.replace(${serializeForScript(params.fallbackUrl)});` : ""}
       }
     })();
