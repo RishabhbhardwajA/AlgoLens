@@ -135,7 +135,7 @@ export function validateEnvironment(env: NodeJS.ProcessEnv = process.env): AppCo
   const jwtSecret =
     rawSecret || "algolens_dev_secret_only_for_local_development_do_not_use_in_prod";
 
-  if (!rawSecret && nodeEnv !== "test") {
+  if (!rawSecret && nodeEnv !== "test" && executionRole !== "worker") {
     console.warn(
       "⚠️  [AlgoLens Config Warning] No JWT_SECRET provided in environment. " +
         "Using development fallback key. This fallback is strictly forbidden in production."
