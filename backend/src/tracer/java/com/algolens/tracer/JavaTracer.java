@@ -84,7 +84,7 @@ public class JavaTracer {
 
             Connector.Argument optionsArg = arguments.get("options");
             if (optionsArg != null) {
-                optionsArg.setValue("-Xmx64m -XX:+UseSerialGC -XX:MaxRAM=128m -Dfile.encoding=UTF-8");
+                optionsArg.setValue("-Xmx64m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:MaxRAM=128m -Dfile.encoding=UTF-8");
             }
 
             vm = connector.launch(arguments);

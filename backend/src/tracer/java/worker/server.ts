@@ -79,7 +79,7 @@ app.post("/trace", async (req: Request, res: Response) => {
     }
 
     const boundedSteps = Math.min(typeof maxSteps === "number" ? maxSteps : 500, 2000);
-    const boundedTimeout = Math.min(typeof timeoutMs === "number" ? timeoutMs : 6000, 10000);
+    const boundedTimeout = Math.min(typeof timeoutMs === "number" ? timeoutMs : 10000, 10000);
 
     const traceReq: TraceRequest = {
       language: "java",
@@ -119,7 +119,7 @@ if (isDirectExecution || process.env.RUN_STANDALONE_WORKER === "true") {
   });
   workerServer.keepAliveTimeout = 5000;
   workerServer.headersTimeout = 10000;
-  workerServer.requestTimeout = 20000;
+  workerServer.requestTimeout = 40000;
 
   process.on("unhandledRejection", (reason) => {
     console.error("[Worker UnhandledRejection]:", reason);

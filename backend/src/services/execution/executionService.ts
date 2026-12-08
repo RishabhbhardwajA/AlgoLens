@@ -40,6 +40,7 @@ export class ExecutionService {
   private readonly maxConcurrentRuns: number = 5;
   private activeTraces: number = 0;
   private readonly maxConcurrentTraces: number = 3;
+  private lastWorkerWarmupAt: number = 0;
 
   constructor() {
     if (config.JUDGE0_API_URL) {
@@ -91,9 +92,27 @@ export class ExecutionService {
   }
 
   /**
+   * Fire-and-forget ping to wake an idle remote Java trace worker (e.g. Render Free tier)
+   * as soon as a learner opens the Sandbox capabilities endpoint.
+   */
+  public warmupTraceWorker(): void {
+    if (config.EXECUTION_ROLE === "worker" || !config.JAVA_TRACE_WORKER_URL || process.env.NODE_ENV === "test") {
+      return;
+    }
+    const now = Date.now();
+    if (now - this.lastWorkerWarmupAt < 30_000) {
+      return;
+    }
+    this.lastWorkerWarmupAt = now;
+    const healthUrl = `${config.JAVA_TRACE_WORKER_URL.replace(/\/+$/, "")}/health`;
+    fetch(healthUrl, { method: "GET", signal: AbortSignal.timeout(15_000) }).catch(() => {});
+  }
+
+  /**
    * Returns list of all languages supported by AlgoLens with their Run & Trace capabilities
    */
   public getCapabilities(): LanguageCapability[] {
+    this.warmupTraceWorker();
     const baseCaps = getLanguageCapabilities();
     const runAvailable = this.isRunAvailable();
     const javaProvider = this.traceProviders.get("java");
@@ -285,7 +304,7 @@ export class ExecutionService {
       // Hard server ceilings
       const stepLimit = req.maxSteps || req.maxEvents || 500;
       const boundedMaxSteps = Math.min(stepLimit, 500);
-      const boundedTimeoutMs = Math.min(req.timeoutMs || 6000, 10000);
+      const boundedTimeoutMs = Math.min(req.timeoutMs || 10000, 10000);
 
       return await provider.trace({
         ...req,

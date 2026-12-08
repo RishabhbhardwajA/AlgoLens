@@ -46,7 +46,7 @@ export class RemoteJavaTraceDispatcher implements TraceProvider {
     defaultMaxSteps?: number;
   }) {
     this.workerUrl = options?.workerUrl || config.JAVA_TRACE_WORKER_URL;
-    this.defaultTimeoutMs = options?.defaultTimeoutMs || 6000;
+    this.defaultTimeoutMs = options?.defaultTimeoutMs || 10000;
     this.defaultMaxSteps = options?.defaultMaxSteps || 500;
   }
 
@@ -131,7 +131,11 @@ export class RemoteJavaTraceDispatcher implements TraceProvider {
     const workerEndpoint = `${this.workerUrl.replace(/\/+$/, "")}/trace`;
     const controller = new AbortController();
     const timeoutMs = request.timeoutMs || this.defaultTimeoutMs;
-    const timeout = setTimeout(() => controller.abort(), timeoutMs + 2000);
+    // Allow sufficient budget for low-CPU container compilation + Render cold-start wakeups,
+    // while keeping short explicit deadlines (e.g. unit tests with timeoutMs <= 2000) tight.
+    const httpTimeoutMs =
+      timeoutMs <= 2000 ? timeoutMs + 2000 : Math.min(40_000, Math.max(timeoutMs + 22_000, 30_000));
+    const timeout = setTimeout(() => controller.abort(), httpTimeoutMs);
 
     try {
       const res = await fetch(workerEndpoint, {
@@ -223,7 +227,7 @@ export class LocalJavaTraceExecutor implements TraceProvider {
     this.tracerClasspath =
       options?.tracerClasspath || path.resolve(__dirname, "../../../dist/tracer/java");
     this.maxCodeLength = options?.maxCodeLength || 32 * 1024;
-    this.defaultTimeoutMs = options?.defaultTimeoutMs || 6000;
+    this.defaultTimeoutMs = options?.defaultTimeoutMs || 10000;
     this.defaultMaxSteps = options?.defaultMaxSteps || 500;
   }
 
@@ -314,9 +318,9 @@ export class LocalJavaTraceExecutor implements TraceProvider {
 
       this.verifyTracerArtifacts();
 
-      const timeoutMs = Math.min(request.timeoutMs || this.defaultTimeoutMs, 10000);
-      // Allow at least 8s for javac JVM cold-start so short runtime timeout tests reach runTracer reliably.
-      const compileTimeoutMs = Math.max(timeoutMs, 8000);
+      const timeoutMs = Math.min(request.timeoutMs || this.defaultTimeoutMs, 15000);
+      // Allow enough headroom for javac JVM cold-start on low-CPU containers.
+      const compileTimeoutMs = Math.max(timeoutMs, 15000);
       const compileResult = await this.compileJava(sandboxDir, className, compileTimeoutMs);
       if (!compileResult.success) {
         return {
@@ -397,7 +401,7 @@ export class LocalJavaTraceExecutor implements TraceProvider {
 
       const javac: ChildProcess = spawn(
         "javac",
-        ["-g", "-encoding", "UTF-8", "-J-Xmx64m", "-J-XX:+UseSerialGC", javaFile],
+        ["-g", "-encoding", "UTF-8", "-J-Xmx64m", "-J-XX:+UseSerialGC", "-J-XX:TieredStopAtLevel=1", javaFile],
         {
           cwd: dir,
           shell: false,
@@ -471,6 +475,7 @@ export class LocalJavaTraceExecutor implements TraceProvider {
           "jdk.jdi",
           "-Xmx64m",
           "-XX:+UseSerialGC",
+          "-XX:TieredStopAtLevel=1",
           "-XX:MaxRAM=128m",
           "-cp",
           this.tracerClasspath,

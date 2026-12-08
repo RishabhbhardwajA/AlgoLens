@@ -79,10 +79,10 @@ async function bootstrap() {
     console.log(`🔒 Authentication & User API active at http://localhost:${PORT}/api/auth`);
   });
 
-  // Slowloris & hung-connection protection
+  // Slowloris & hung-connection protection (allow 45s for remote worker / compiler cold starts)
   server.keepAliveTimeout = 5000;
   server.headersTimeout = 15000;
-  server.requestTimeout = 30000;
+  server.requestTimeout = 45000;
 
   server.on("error", (err: NodeJS.ErrnoException) => {
     if (err.code === "EADDRINUSE") {
