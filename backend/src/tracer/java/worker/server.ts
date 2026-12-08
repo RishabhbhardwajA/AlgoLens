@@ -13,7 +13,10 @@ const workerPortFromUrl = (() => {
     return "";
   }
 })();
-const parsedWorkerPort = parseInt(process.env.JAVA_TRACE_WORKER_PORT || workerPortFromUrl || "5050", 10);
+const parsedWorkerPort = parseInt(
+  process.env.JAVA_TRACE_WORKER_PORT || process.env.PORT || workerPortFromUrl || "5050",
+  10
+);
 const port = Number.isFinite(parsedWorkerPort) && parsedWorkerPort > 0 ? parsedWorkerPort : 5050;
 
 app.use(express.json({ limit: "64kb" }));

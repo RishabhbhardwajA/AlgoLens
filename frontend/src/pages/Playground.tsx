@@ -151,12 +151,34 @@ export default function Playground() {
     return nums;
   };
 
-  // Run Mode Handler (Real backend multi-language execution)
+  // Run Mode Handler (Browser sandbox for tracer JS, backend provider for Java/Python/C++/Node)
   const handleRun = async () => {
     const requestToken = ++activeRequestTokenRef.current;
     setIsRunning(true);
     setInputError(null);
     try {
+      if (selectedLanguage === "javascript" && /\btracer\s*\./.test(code)) {
+        const parsedArr = parseArrayInput(rawArrayInput);
+        const result = await runCustomAlgorithmAsync(code, parsedArr, { timeoutMs: 2500 });
+        if (activeRequestTokenRef.current !== requestToken) return;
+        const outputLines = [...result.logs];
+        if (result.returnValue !== undefined) {
+          outputLines.push(`Return value: ${JSON.stringify(result.returnValue)}`);
+        }
+        if (result.finalExplanation) {
+          outputLines.push(result.finalExplanation);
+        }
+        setExecutionResult({
+          stdout: outputLines.join("\n"),
+          stderr: result.success ? "" : (result.error || "JavaScript execution failed"),
+          compileOutput: "",
+          status: result.success ? "SUCCESS" : "RUNTIME_ERROR",
+          exitCode: result.success ? 0 : 1,
+        });
+        setActiveTab("terminal");
+        return;
+      }
+
       const res = await runCode({
         language: selectedLanguage,
         sourceCode: code,

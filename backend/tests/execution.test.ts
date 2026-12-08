@@ -9,6 +9,11 @@ import {
 import { validateEnvironment } from "../src/config/env.js";
 import { executionService } from "../src/services/execution/executionService.js";
 import { MockExecutionProvider } from "../src/services/execution/mockExecutionProvider.js";
+import {
+  WandboxProvider,
+  normalizeJavaSourceForWandbox,
+  mapWandboxResult,
+} from "../src/services/execution/wandboxProvider.js";
 import { userRepository } from "../src/repositories/userRepository.js";
 import { authService } from "../src/services/authService.js";
 import { ensureDatabaseReady, closeDatabase } from "../src/db/connection.js";
@@ -625,6 +630,55 @@ public class Solution {
       throw new Error(`Expected unauthorized error, got: ${unauthResult.error}`);
     }
     console.log("✓ Unauthorized LocalJavaTraceExecutor invocation rejected with security error.");
+    testsPassed++;
+
+    // -------------------------------------------------------------
+    // Test 16: WandboxProvider Java Normalization, Status Mapping & Dispatch
+    // -------------------------------------------------------------
+    console.log("\n[Test 16] Testing WandboxProvider Java Normalization & Response Mapping...");
+    const normalizedJava = normalizeJavaSourceForWandbox(
+      "public class Solution { public static void main(String[] args) {} }"
+    );
+    if (normalizedJava.startsWith("public ") || !normalizedJava.includes("public static void main")) {
+      throw new Error(`Expected top-level public class stripped while keeping public main, got: ${normalizedJava}`);
+    }
+
+    const compileErrMapped = mapWandboxResult(
+      { status: "1", compiler_error: "prog.java:1: error: ';' expected" },
+      120
+    );
+    if (compileErrMapped.status !== "COMPILATION_ERROR" || compileErrMapped.exitCode !== 1) {
+      throw new Error(`Expected COMPILATION_ERROR mapping, got ${JSON.stringify(compileErrMapped)}`);
+    }
+
+    const tleMapped = mapWandboxResult({ status: "137", signal: "SIGKILL" }, 5000);
+    if (tleMapped.status !== "TIME_LIMIT_EXCEEDED") {
+      throw new Error(`Expected TIME_LIMIT_EXCEEDED for SIGKILL, got ${JSON.stringify(tleMapped)}`);
+    }
+
+    let capturedRequestBody = "";
+    const mockedWandbox = new WandboxProvider({
+      fetchImpl: (async (_url: string | URL | Request, init?: RequestInit) => {
+        capturedRequestBody = String(init?.body || "");
+        return new Response(
+          JSON.stringify({ status: "0", program_output: "Found target 10 at index: 4\n", program_error: "" }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }) as typeof fetch,
+    });
+
+    const wbRes = await mockedWandbox.runSync({
+      language: "java",
+      sourceCode: "public class Solution { public static void main(String[] args) { System.out.println(42); } }",
+    });
+    if (wbRes.status !== "SUCCESS" || !wbRes.stdout.includes("Found target 10")) {
+      throw new Error(`Expected Wandbox SUCCESS result, got ${JSON.stringify(wbRes)}`);
+    }
+    const parsedWbPayload = JSON.parse(capturedRequestBody);
+    if (parsedWbPayload.compiler !== "openjdk-jdk-22+36" || parsedWbPayload.code.includes("public class")) {
+      throw new Error(`Unexpected Wandbox Java payload: ${capturedRequestBody}`);
+    }
+    console.log("✓ WandboxProvider normalization, error mapping, and mocked dispatch verified.");
     testsPassed++;
 
     // -------------------------------------------------------------

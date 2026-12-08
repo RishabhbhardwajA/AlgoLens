@@ -49,6 +49,7 @@ export interface AppConfig {
   JUDGE0_API_KEY?: string;
   JUDGE0_API_HOST?: string;
   USE_MOCK_EXECUTION: boolean;
+  ENABLE_WANDBOX_FALLBACK: boolean;
   ENABLE_JAVA_TRACING: boolean;
   JAVA_TRACE_WORKER_URL?: string;
   EXECUTION_ROLE: "api" | "worker";
@@ -147,6 +148,7 @@ export function validateEnvironment(env: NodeJS.ProcessEnv = process.env): AppCo
 
   // Mock execution may only be enabled in dev/test if explicitly requested
   const useMockExecution = !isProduction && (env.USE_MOCK_EXECUTION === "true" || nodeEnv === "test");
+  const enableWandboxFallback = env.ENABLE_WANDBOX_FALLBACK !== "false";
 
   const enableJavaTracing = env.ENABLE_JAVA_TRACING === "true";
   const javaTraceWorkerUrl = env.JAVA_TRACE_WORKER_URL?.trim();
@@ -199,6 +201,7 @@ export function validateEnvironment(env: NodeJS.ProcessEnv = process.env): AppCo
     JUDGE0_API_KEY: judge0Key,
     JUDGE0_API_HOST: judge0Host,
     USE_MOCK_EXECUTION: useMockExecution,
+    ENABLE_WANDBOX_FALLBACK: enableWandboxFallback,
     ENABLE_JAVA_TRACING: enableJavaTracing,
     JAVA_TRACE_WORKER_URL: javaTraceWorkerUrl,
     EXECUTION_ROLE: executionRole,

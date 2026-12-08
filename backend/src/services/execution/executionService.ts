@@ -10,6 +10,7 @@ import type {
 } from "../../types/execution.js";
 import { Judge0Provider } from "./judge0Provider.js";
 import { MockExecutionProvider } from "./mockExecutionProvider.js";
+import { WandboxProvider } from "./wandboxProvider.js";
 import {
   JavaTraceProvider,
   LocalJavaTraceExecutor,
@@ -49,8 +50,10 @@ export class ExecutionService {
       });
     } else if (config.USE_MOCK_EXECUTION) {
       this.executionProvider = new MockExecutionProvider();
+    } else if (config.ENABLE_WANDBOX_FALLBACK) {
+      this.executionProvider = new WandboxProvider();
     } else {
-      // In production without a provider, executionProvider remains null (fail closed)
+      // Fail closed when all remote execution providers are explicitly disabled
       this.executionProvider = null;
     }
 
