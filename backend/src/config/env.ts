@@ -63,6 +63,8 @@ export interface AppConfig {
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_REDIRECT_URI: string;
   EMAIL_FROM: string;
+  BREVO_API_KEY?: string;
+  RESEND_API_KEY?: string;
   SMTP_HOST?: string;
   SMTP_PORT?: number;
   SMTP_USER?: string;
@@ -174,6 +176,8 @@ export function validateEnvironment(env: NodeJS.ProcessEnv = process.env): AppCo
     env.GOOGLE_REDIRECT_URI?.trim() || `http://localhost:${isNaN(port) ? 5000 : port}/api/auth/google/callback`;
 
   const emailFrom = env.EMAIL_FROM?.trim() || "AlgoLens <noreply@algolens.dev>";
+  const brevoApiKey = executionRole !== "worker" ? env.BREVO_API_KEY?.trim() : undefined;
+  const resendApiKey = executionRole !== "worker" ? env.RESEND_API_KEY?.trim() : undefined;
   const smtpHost = executionRole !== "worker" ? env.SMTP_HOST?.trim() : undefined;
   const smtpPort = env.SMTP_PORT ? parseInt(env.SMTP_PORT, 10) : 587;
   const smtpUser = executionRole !== "worker" ? env.SMTP_USER?.trim() : undefined;
@@ -209,6 +213,8 @@ export function validateEnvironment(env: NodeJS.ProcessEnv = process.env): AppCo
     GOOGLE_CLIENT_SECRET: googleClientSecret,
     GOOGLE_REDIRECT_URI: googleRedirectUri,
     EMAIL_FROM: emailFrom,
+    BREVO_API_KEY: brevoApiKey,
+    RESEND_API_KEY: resendApiKey,
     SMTP_HOST: smtpHost,
     SMTP_PORT: isNaN(smtpPort) ? 587 : smtpPort,
     SMTP_USER: smtpUser,

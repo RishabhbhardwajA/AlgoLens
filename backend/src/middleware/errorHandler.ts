@@ -37,7 +37,7 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
     });
   }
 
-  if (err.name === "ValidationError" || err.name === "AuthServiceError") {
+  if (err.name === "ValidationError" || err.name === "AuthServiceError" || err.name === "EmailDeliveryError") {
     return res.status(err.statusCode || 400).json({
       error: err.name,
       message: err.message,

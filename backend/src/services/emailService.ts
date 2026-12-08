@@ -3,10 +3,40 @@ import { config } from "../config/env.js";
 
 export interface EmailSendResult {
   delivered: boolean;
-  channel: "smtp" | "console-fallback";
+  channel: "brevo" | "resend" | "smtp" | "console-fallback";
+}
+
+export class EmailDeliveryError extends Error {
+  statusCode: number;
+  constructor(message: string, statusCode = 503) {
+    super(message);
+    this.name = "EmailDeliveryError";
+    this.statusCode = statusCode;
+  }
 }
 
 let cachedSmtpTransporter: Transporter | null = null;
+
+function parseEmailAddress(raw: string): { name?: string; email: string } {
+  const match = raw.match(/^\s*(?:"?([^"<]+?)"?\s*)?<([^>\s]+)>\s*$/);
+  if (match) {
+    const email = match[2].trim();
+    const name = match[1]?.trim();
+    return name ? { name, email } : { email };
+  }
+  return { email: raw.trim() };
+}
+
+function resolveSenderHeader(): string {
+  const rawFrom = config.EMAIL_FROM?.trim();
+  if (rawFrom && !rawFrom.includes("noreply@algolens.dev")) {
+    return rawFrom;
+  }
+  if (config.SMTP_USER) {
+    return `AlgoLens <${config.SMTP_USER}>`;
+  }
+  return rawFrom || "AlgoLens <noreply@algolens.dev>";
+}
 
 function getSmtpTransporter(): Transporter | null {
   if (!config.SMTP_HOST || !config.SMTP_USER || !config.SMTP_PASS) {
@@ -32,6 +62,60 @@ function getSmtpTransporter(): Transporter | null {
   return cachedSmtpTransporter;
 }
 
+async function sendViaBrevo(params: {
+  to: string;
+  subject: string;
+  html: string;
+}): Promise<void> {
+  const sender = parseEmailAddress(resolveSenderHeader());
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      "api-key": config.BREVO_API_KEY!,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      sender: { name: sender.name || "AlgoLens", email: sender.email },
+      to: [{ email: params.to }],
+      subject: params.subject,
+      htmlContent: params.html,
+    }),
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Brevo API error (${response.status}): ${detail.slice(0, 200)}`);
+  }
+}
+
+async function sendViaResend(params: {
+  to: string;
+  subject: string;
+  html: string;
+}): Promise<void> {
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${config.RESEND_API_KEY!}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: resolveSenderHeader(),
+      to: [params.to],
+      subject: params.subject,
+      html: params.html,
+    }),
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Resend API error (${response.status}): ${detail.slice(0, 200)}`);
+  }
+}
+
 // Test-only observer caches populated strictly when NODE_ENV === "test"; never exposed over HTTP.
 const testOtpCache = new Map<string, string>();
 const testResetTokenCache = new Map<string, string>();
@@ -52,12 +136,39 @@ async function sendTransactionalEmail(params: {
   devDetails: Record<string, string>;
 }): Promise<EmailSendResult> {
   if (process.env.NODE_ENV !== "test") {
+    if (config.BREVO_API_KEY) {
+      try {
+        await sendViaBrevo(params);
+        return { delivered: true, channel: "brevo" };
+      } catch (err: any) {
+        console.error(`[AlgoLens Mail Error] Brevo HTTPS delivery failed: ${err?.message || err}`);
+        if (config.isProduction) {
+          throw new EmailDeliveryError(
+            "Unable to send verification email right now. Please try again shortly or continue with Google Sign-In."
+          );
+        }
+      }
+    }
+
+    if (config.RESEND_API_KEY) {
+      try {
+        await sendViaResend(params);
+        return { delivered: true, channel: "resend" };
+      } catch (err: any) {
+        console.error(`[AlgoLens Mail Error] Resend HTTPS delivery failed: ${err?.message || err}`);
+        if (config.isProduction) {
+          throw new EmailDeliveryError(
+            "Unable to send verification email right now. Please try again shortly or continue with Google Sign-In."
+          );
+        }
+      }
+    }
+
     const transporter = getSmtpTransporter();
     if (transporter) {
       try {
-        const sender = config.EMAIL_FROM || `AlgoLens <${config.SMTP_USER}>`;
         await transporter.sendMail({
-          from: sender,
+          from: resolveSenderHeader(),
           to: params.to,
           subject: params.subject,
           html: params.html,
@@ -70,17 +181,22 @@ async function sendTransactionalEmail(params: {
               `Verify SMTP_HOST / SMTP_USER / SMTP_PASS (for Gmail use a 16-char App Password). Falling back to console output.`
           );
         } else {
-          throw new Error(`SMTP email delivery failed: ${err?.message || "Unknown error"}`);
+          console.error(`[AlgoLens Mail Error] SMTP delivery failed: ${err?.message || err}`);
+          throw new EmailDeliveryError(
+            "Email verification via SMTP is unreachable from this server (Render Free blocks SMTP ports). Configure BREVO_API_KEY or RESEND_API_KEY, or sign in with Google."
+          );
         }
       }
     }
   }
 
-  if (config.isProduction && !config.SMTP_HOST) {
+  if (config.isProduction) {
     console.warn(
-      `[AlgoLens Auth Warning] No SMTP_HOST configured in production for ${params.devLabel} to ${params.to}`
+      `[AlgoLens Auth Warning] No email provider (BREVO_API_KEY / RESEND_API_KEY / SMTP_HOST) configured in production for ${params.devLabel} to ${params.to}`
     );
-    return { delivered: false, channel: "console-fallback" };
+    throw new EmailDeliveryError(
+      "Email verification is not configured on this server yet. Please continue with Google Sign-In."
+    );
   }
 
   const formattedDetails = Object.entries(params.devDetails)
