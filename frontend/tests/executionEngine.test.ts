@@ -4,6 +4,7 @@ import { twoSumII } from "../src/algorithms/twoPointer/twoSumII";
 import { bubbleSort } from "../src/algorithms/sorting/bubbleSort";
 import { mergeSort } from "../src/algorithms/sorting/mergeSort";
 import { resetStepCounter } from "../src/engine/stepBuilder";
+import { runCustomAlgorithm } from "../src/engine/customCodeRunner";
 import { convertTraceToExecutionSteps } from "../src/utils/traceAdapter";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { useExecutionStore } from "../src/engine/useExecutionController";
@@ -191,5 +192,24 @@ assert.equal(useChallengeStore.getState().score, 150, "Session XP score must per
 useChallengeStore.getState().resetStats();
 useChallengeStore.getState().setChallengeMode(false);
 console.log("✓ Algorithm switch cleanly resets stale challenge state.");
+
+// Test 9: In-browser JS sandbox captures console.log, tracer events, and enforces network lockdown
+console.log("\n[Test 9] Testing In-Browser JavaScript Sandbox Runner...");
+const plainJsRun = runCustomAlgorithm(
+  `console.log("Sum check:", arr[0] + arr[1]); return arr.reduce((a, b) => a + b, 0);`,
+  [4, 6, 10]
+);
+assert.equal(plainJsRun.success, true, "Plain JS with console.log must execute cleanly in browser runner");
+assert.equal(plainJsRun.returnValue, 20, "Plain JS return value must be captured");
+assert.deepEqual(plainJsRun.logs, ["Sum check: 10"], "console.log output must be captured into logs");
+assert.ok(plainJsRun.steps.length >= 2, "Plain JS run must still capture initial and return steps");
+
+const blockedFetchRun = runCustomAlgorithm(`fetch("https://example.com");`, [1, 2]);
+assert.equal(blockedFetchRun.success, false, "Blocked network calls must fail inside JS sandbox");
+assert.ok(
+  blockedFetchRun.error?.includes("Security Violation"),
+  "Blocked network call must throw explicit Security Violation error"
+);
+console.log("✓ JS sandbox console capture, return values, and security lockdown verified.");
 
 console.log("\n🎉 ALL EXECUTION ENGINE TESTS PASSED!");

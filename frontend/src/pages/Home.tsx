@@ -88,12 +88,12 @@ export default function Home() {
   useDocumentMeta({
     title: "AlgoLens — Interactive DSA Visualizer & Step-by-Step Debugger",
     description:
-      "See algorithms think in real-time. Step through Data Structures and Algorithms with synchronized code, live memory models, OpenJDK JDI traces, and Socratic AI tutoring.",
+      "See algorithms think in real-time. Step through Data Structures and Algorithms with synchronized code, live memory models, an in-browser JavaScript sandbox, and Socratic AI tutoring.",
     keywords: [
       "DSA visualizer",
       "algorithm visualization",
       "data structures and algorithms",
-      "Java JDI trace",
+      "JavaScript sandbox",
       "step by step debugger",
       "AlgoLens",
     ],

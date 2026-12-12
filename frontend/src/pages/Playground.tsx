@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from "react";
-import { runCustomAlgorithmAsync, type CustomRunResult } from "@/engine/customCodeRunner";
+import { useState, useRef } from "react";
+import { runCustomAlgorithmAsync } from "@/engine/customCodeRunner";
 import { useExecutionStore, useCurrentStep } from "@/engine/useExecutionController";
 import type { VisualizableAlgorithm } from "@/engine/executionTypes";
 import { ArrayVisualizer } from "@/visualizers/ArrayVisualizer/ArrayVisualizer";
@@ -7,17 +7,7 @@ import { ExecutionControls } from "@/components/ExecutionControls/ExecutionContr
 import { VariablesPanel } from "@/components/VariablesPanel/VariablesPanel";
 import { CallStackPanel } from "@/components/CallStack/CallStackPanel";
 import { useAuthStore } from "@/store/useAuthStore";
-import {
-  runCode,
-  traceCode,
-  fetchCapabilities,
-} from "@/services/executionApi";
-import { convertTraceToExecutionSteps } from "@/utils/traceAdapter";
-import type {
-  ExecutionResult,
-  LanguageCapability,
-  TraceResult,
-} from "@/types/multiLanguage";
+import type { ExecutionResult } from "@/types/multiLanguage";
 import { MULTI_LANG_PRESETS } from "@/features/code-playground/presets";
 import { SocraticTutorModal } from "@/components/SocraticTutor/SocraticTutorModal";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
@@ -25,36 +15,47 @@ import { buildToolJsonLd } from "@/utils/seoSchemas";
 import {
   Code2,
   Play,
-  RotateCcw,
   AlertCircle,
-  CheckCircle2,
   Sparkles,
-  Info,
   Terminal,
   FileCode,
   Layers,
   Check,
-  Award,
   Save,
-  Cpu,
-  Variable,
-  Flame,
   Clock,
   HardDrive,
+  Lock,
 } from "lucide-react";
+
+interface SandboxLanguageOption {
+  id: "javascript" | "java" | "python" | "cpp";
+  label: string;
+  upcoming: boolean;
+}
+
+const SANDBOX_LANGUAGES: readonly SandboxLanguageOption[] = [
+  { id: "javascript", label: "JavaScript", upcoming: false },
+  { id: "java", label: "Java", upcoming: true },
+  { id: "python", label: "Python", upcoming: true },
+  { id: "cpp", label: "C++", upcoming: true },
+];
+
+const UPCOMING_SANDBOX_LANGUAGES = new Set<string>(
+  SANDBOX_LANGUAGES.filter((lang) => lang.upcoming).map((lang) => lang.id)
+);
 
 export default function Playground() {
   useDocumentMeta({
-    title: "Multi-Language Sandbox & Java JDI Debugger | AlgoLens",
+    title: "JavaScript Code Sandbox & Visualizer | AlgoLens",
     description:
-      "Execute Java, Python, C++, and JavaScript code online or step through live OpenJDK JDI traces with stack frames and variable visualization.",
+      "Write, execute, and step-trace custom JavaScript algorithms directly in your browser Web Worker. Java (JDI), Python, and C++ server sandboxes are coming soon.",
     canonicalPath: "/playground",
     ogImage: "/og/playground.png",
     jsonLd: buildToolJsonLd(
       typeof window !== "undefined" ? window.location.origin : "",
       "/playground",
-      "AlgoLens Multi-Language Sandbox & Java JDI Debugger",
-      "Compile and step through Java programs with real OpenJDK JDI debugger events."
+      "AlgoLens JavaScript Code Sandbox",
+      "Execute and step-visualize custom JavaScript algorithms locally inside a sandboxed browser Web Worker."
     ),
   });
 
@@ -62,21 +63,19 @@ export default function Playground() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Language & Preset State
-  const [selectedLanguage, setSelectedLanguage] = useState<string>("java");
-  const [selectedPresetKey, setSelectedPresetKey] = useState<string>("java_binarySearch");
-  const [capabilities, setCapabilities] = useState<LanguageCapability[]>([]);
+  // Language & Preset State (JavaScript browser sandbox active; server languages marked upcoming)
+  const [selectedLanguage, setSelectedLanguage] = useState<string>("javascript");
+  const [selectedPresetKey, setSelectedPresetKey] = useState<string>("peakElement");
 
   // Code & Input
-  const [code, setCode] = useState<string>(MULTI_LANG_PRESETS.java.java_binarySearch.code);
-  const [rawArrayInput, setRawArrayInput] = useState<string>(MULTI_LANG_PRESETS.java.java_binarySearch.array);
+  const [code, setCode] = useState<string>(MULTI_LANG_PRESETS.javascript.peakElement.code);
+  const [rawArrayInput, setRawArrayInput] = useState<string>(MULTI_LANG_PRESETS.javascript.peakElement.array);
   const [inputError, setInputError] = useState<string | null>(null);
 
   // Execution & Trace State
   const [isRunning, setIsRunning] = useState(false);
   const [isTracing, setIsTracing] = useState(false);
   const [executionResult, setExecutionResult] = useState<ExecutionResult | null>(null);
-  const [traceResult, setTraceResult] = useState<TraceResult | null>(null);
   const [activeTab, setActiveTab] = useState<"code" | "terminal">("code");
   const [activeRightTab, setActiveRightTab] = useState<"visualizer" | "panels">("visualizer");
   const [isTutorOpen, setIsTutorOpen] = useState(false);
@@ -90,15 +89,11 @@ export default function Playground() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const activeRequestTokenRef = useRef(0);
 
-  // Load capabilities on mount
-  useEffect(() => {
-    fetchCapabilities().then((caps) => {
-      setCapabilities(caps);
-    });
-  }, []);
-
   // When language changes, update presets and invalidate pending async requests
   const handleLanguageChange = (newLang: string) => {
+    if (UPCOMING_SANDBOX_LANGUAGES.has(newLang)) {
+      return;
+    }
     activeRequestTokenRef.current += 1;
     setIsRunning(false);
     setIsTracing(false);
@@ -111,7 +106,6 @@ export default function Playground() {
       setRawArrayInput(presets[firstKey].array);
     }
     setExecutionResult(null);
-    setTraceResult(null);
   };
 
   const handleSelectPreset = (key: string) => {
@@ -151,46 +145,53 @@ export default function Playground() {
     return nums;
   };
 
-  // Run Mode Handler (Browser sandbox for tracer JS, backend provider for Java/Python/C++/Node)
+  // Run Mode Handler (100% In-Browser Web Worker Sandbox for JavaScript)
   const handleRun = async () => {
+    if (UPCOMING_SANDBOX_LANGUAGES.has(selectedLanguage)) {
+      setExecutionResult({
+        stdout: "",
+        stderr: `${selectedLanguage.toUpperCase()} sandbox is an upcoming feature and currently disabled. Use the live JavaScript browser sandbox.`,
+        compileOutput: "",
+        status: "RUNTIME_ERROR",
+        exitCode: 1,
+      });
+      setActiveTab("terminal");
+      return;
+    }
+
     const requestToken = ++activeRequestTokenRef.current;
     setIsRunning(true);
     setInputError(null);
+    const startedAt = performance.now();
     try {
-      if (selectedLanguage === "javascript" && /\btracer\s*\./.test(code)) {
-        const parsedArr = parseArrayInput(rawArrayInput);
-        const result = await runCustomAlgorithmAsync(code, parsedArr, { timeoutMs: 2500 });
-        if (activeRequestTokenRef.current !== requestToken) return;
-        const outputLines = [...result.logs];
-        if (result.returnValue !== undefined) {
-          outputLines.push(`Return value: ${JSON.stringify(result.returnValue)}`);
-        }
-        if (result.finalExplanation) {
-          outputLines.push(result.finalExplanation);
-        }
-        setExecutionResult({
-          stdout: outputLines.join("\n"),
-          stderr: result.success ? "" : (result.error || "JavaScript execution failed"),
-          compileOutput: "",
-          status: result.success ? "SUCCESS" : "RUNTIME_ERROR",
-          exitCode: result.success ? 0 : 1,
-        });
-        setActiveTab("terminal");
-        return;
+      const parsedArr = parseArrayInput(rawArrayInput);
+      const result = await runCustomAlgorithmAsync(code, parsedArr, { timeoutMs: 2500 });
+      if (activeRequestTokenRef.current !== requestToken) return;
+      const elapsedMs = Math.max(1, Math.round(performance.now() - startedAt));
+
+      const outputLines = [...result.logs];
+      if (result.returnValue !== undefined) {
+        outputLines.push(`Return value: ${JSON.stringify(result.returnValue)}`);
+      }
+      if (result.finalExplanation && result.logs.length === 0 && result.returnValue === undefined) {
+        outputLines.push(result.finalExplanation);
       }
 
-      const res = await runCode({
-        language: selectedLanguage,
-        sourceCode: code,
+      const linePrefix = result.errorLine ? `Line ${result.errorLine}: ` : "";
+      setExecutionResult({
+        stdout: outputLines.join("\n"),
+        stderr: result.success ? "" : `${linePrefix}${result.error || "JavaScript execution failed"}`,
+        compileOutput: "",
+        status: result.success ? "SUCCESS" : "RUNTIME_ERROR",
+        exitCode: result.success ? 0 : 1,
+        timeMs: elapsedMs,
       });
-      if (activeRequestTokenRef.current !== requestToken) return;
-      setExecutionResult(res);
       setActiveTab("terminal");
     } catch (err: any) {
       if (activeRequestTokenRef.current !== requestToken) return;
       setExecutionResult({
         stdout: "",
-        stderr: err.message || "Failed to execute code",
+        stderr: err.message || "Failed to execute JavaScript in browser sandbox",
         compileOutput: "",
         status: "INTERNAL_ERROR",
         exitCode: 1,
@@ -203,8 +204,12 @@ export default function Playground() {
     }
   };
 
-  // Trace Mode Handler (JDI for Java or Worker for JS)
+  // Trace Mode Handler (In-Browser Web Worker Sandbox for JavaScript)
   const handleTrace = async () => {
+    if (UPCOMING_SANDBOX_LANGUAGES.has(selectedLanguage)) {
+      return;
+    }
+
     const requestToken = ++activeRequestTokenRef.current;
     setIsTracing(true);
     setInputError(null);
@@ -219,94 +224,45 @@ export default function Playground() {
     }
 
     try {
-      if (selectedLanguage === "javascript") {
-        // Fallback to in-browser sandboxed tracer for JS
-        const result = await runCustomAlgorithmAsync(code, parsedArr, { timeoutMs: 2500 });
-        if (activeRequestTokenRef.current !== requestToken) return;
-        if (result.success && result.steps.length > 0) {
-          const virtualAlgo: VisualizableAlgorithm<number[]> = {
-            id: "custom-js-algo",
-            name: MULTI_LANG_PRESETS.javascript[selectedPresetKey]?.name || "Custom JS",
-            category: "Arrays",
-            difficulty: "Medium",
-            description: "Browser sandbox execution.",
-            sourceCode: { javascript: code },
-            language: "javascript",
-            parseInput: () => parsedArr,
-            validateInput: () => ({ valid: true }),
-            execute: () => result.steps,
-            initialVisualizationState: () => result.steps[0].visualizationState,
-            complexity: { time: `${result.steps.length} ops`, space: "O(1)" },
-            visualizationType: "array",
-            defaultInput: rawArrayInput,
-            tags: ["JavaScript", "Sandbox"],
-          };
-          loadAlgorithm(virtualAlgo);
-          setActiveRightTab("visualizer");
-        } else {
-          const linePrefix = result.errorLine ? `Line ${result.errorLine}: ` : "";
-          const failureMessage =
-            `${linePrefix}${result.error || "JavaScript execution produced no traceable steps."}`;
-          setInputError(failureMessage);
-          setActiveTab("terminal");
-          setExecutionResult({
-            stdout: result.logs.join("\n"),
-            stderr: failureMessage,
-            compileOutput: "",
-            status: "RUNTIME_ERROR",
-            exitCode: 1,
-          });
-        }
-        return;
-      }
-
-      // Backend Debugger Tracing (Java JDI)
-      const trace = await traceCode({
-        language: selectedLanguage,
-        sourceCode: code,
-        maxSteps: 1000,
-      });
+      const result = await runCustomAlgorithmAsync(code, parsedArr, { timeoutMs: 2500 });
       if (activeRequestTokenRef.current !== requestToken) return;
-
-      setTraceResult(trace);
-
-      if (!trace.success) {
-        setActiveTab("terminal");
-        setExecutionResult({
-          stdout: trace.stdout || "",
-          stderr: trace.stderr || trace.error || "Debugger trace failed",
-          compileOutput: trace.compilationOutput || "",
-          status: trace.compilationOutput ? "COMPILATION_ERROR" : "RUNTIME_ERROR",
-          exitCode: 1,
-        });
-        return;
-      }
-
-      const steps = convertTraceToExecutionSteps(trace, parsedArr);
-      if (steps.length > 0) {
+      if (result.success && result.steps.length > 0) {
         const virtualAlgo: VisualizableAlgorithm<number[]> = {
-          id: `trace-${selectedLanguage}`,
-          name: MULTI_LANG_PRESETS[selectedLanguage]?.[selectedPresetKey]?.name || "Java Trace",
+          id: "custom-js-algo",
+          name: MULTI_LANG_PRESETS.javascript[selectedPresetKey]?.name || "Custom JS",
           category: "Arrays",
           difficulty: "Medium",
-          description: `Live OpenJDK JDI Trace (${steps.length} debugger events).`,
-          sourceCode: { [selectedLanguage]: code },
-          language: selectedLanguage,
+          description: "Browser Web Worker sandbox execution.",
+          sourceCode: { javascript: code },
+          language: "javascript",
           parseInput: () => parsedArr,
           validateInput: () => ({ valid: true }),
-          execute: () => steps,
-          initialVisualizationState: () => steps[0].visualizationState,
-          complexity: { time: `${steps.length} steps`, space: "O(1)" },
+          execute: () => result.steps,
+          initialVisualizationState: () => result.steps[0].visualizationState,
+          complexity: { time: `${result.steps.length} ops`, space: "O(1)" },
           visualizationType: "array",
           defaultInput: rawArrayInput,
-          tags: ["Java", "JDI", "Tracer"],
+          tags: ["JavaScript", "Browser Sandbox"],
         };
         loadAlgorithm(virtualAlgo);
         setActiveRightTab("visualizer");
+      } else {
+        const linePrefix = result.errorLine ? `Line ${result.errorLine}: ` : "";
+        const failureMessage =
+          `${linePrefix}${result.error || "JavaScript execution produced no traceable steps."}`;
+        setInputError(failureMessage);
+        setActiveTab("terminal");
+        setExecutionResult({
+          stdout: result.logs.join("\n"),
+          stderr: failureMessage,
+          compileOutput: "",
+          status: "RUNTIME_ERROR",
+          exitCode: 1,
+        });
       }
     } catch (err: any) {
       if (activeRequestTokenRef.current !== requestToken) return;
-      setInputError(err.message || "Failed to trace code");
+      setInputError(err.message || "Failed to trace JavaScript code");
     } finally {
       if (activeRequestTokenRef.current === requestToken) {
         setIsTracing(false);
@@ -334,16 +290,13 @@ export default function Playground() {
     });
   };
 
-  // Check language capabilities
-  const currentCapability = capabilities.find(
-    (c) => c.language.toLowerCase() === selectedLanguage.toLowerCase()
-  ) || {
+  const isUpcomingLanguage = UPCOMING_SANDBOX_LANGUAGES.has(selectedLanguage);
+  const currentCapability = {
     language: selectedLanguage,
-    displayName: selectedLanguage.toUpperCase(),
-    version: "Detected",
-    supportsRun: true,
-    supportsTrace: selectedLanguage === "java",
-    limitations: [],
+    displayName: selectedLanguage === "javascript" ? "JavaScript (Browser Sandbox)" : selectedLanguage.toUpperCase(),
+    version: selectedLanguage === "javascript" ? "Web Worker" : "Upcoming",
+    supportsRun: !isUpcomingLanguage,
+    supportsTrace: !isUpcomingLanguage,
   };
 
   const lineCount = code.split("\n").length;
@@ -369,21 +322,22 @@ export default function Playground() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-sm font-bold text-slate-900 tracking-tight">
-                Multi-Language Execution & Tracing
+                JavaScript Code Sandbox & Tracing
               </h1>
-              {currentCapability.supportsTrace ? (
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50/90 text-emerald-700 border border-emerald-200/80 flex items-center gap-1">
-                  <Sparkles className="w-2.5 h-2.5" />
-                  JDI Trace Ready
-                </span>
-              ) : (
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50/90 text-amber-700 border border-amber-200/80">
-                  Run-Only Mode
-                </span>
-              )}
+              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50/90 text-emerald-700 border border-emerald-200/80 flex items-center gap-1">
+                <Sparkles className="w-2.5 h-2.5" />
+                Browser Sandbox Live
+              </span>
+              <span
+                className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50/90 text-amber-700 border border-amber-200/80 flex items-center gap-1"
+                title="Java (JDI), Python, and C++ server sandboxes are disabled as upcoming features"
+              >
+                <Lock className="w-2.5 h-2.5" />
+                Java / Python / C++ Upcoming
+              </span>
             </div>
             <p className="hidden sm:block text-[11px] text-slate-500">
-              Run arbitrary code or step through genuine Java debugger execution with stack frames and variable tracking.
+              Run and step-trace custom JavaScript directly inside your browser Web Worker. Java JDI, Python, and C++ sandboxes are coming soon.
             </p>
           </div>
         </div>
@@ -392,43 +346,41 @@ export default function Playground() {
         <div className="flex flex-wrap items-center gap-2">
           {/* Language Selector */}
           <div className="flex items-center p-1 rounded-full glass-capsule-track text-xs font-semibold">
-            <button
-              onClick={() => handleLanguageChange("java")}
-              className={`px-3 py-1 rounded-full transition-all text-xs flex items-center gap-1.5 cursor-pointer ${selectedLanguage === "java"
-                ? "glass-capsule-active font-bold"
-                : "text-slate-600 hover:text-slate-900"
-                }`}
-            >
-              <span>Java</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Trace Supported" />
-            </button>
-            <button
-              onClick={() => handleLanguageChange("python")}
-              className={`px-3 py-1 rounded-full transition-all text-xs cursor-pointer ${selectedLanguage === "python"
-                ? "glass-capsule-active font-bold"
-                : "text-slate-600 hover:text-slate-900"
-                }`}
-            >
-              Python
-            </button>
-            <button
-              onClick={() => handleLanguageChange("cpp")}
-              className={`px-3 py-1 rounded-full transition-all text-xs cursor-pointer ${selectedLanguage === "cpp"
-                ? "glass-capsule-active font-bold"
-                : "text-slate-600 hover:text-slate-900"
-                }`}
-            >
-              C++
-            </button>
-            <button
-              onClick={() => handleLanguageChange("javascript")}
-              className={`px-3 py-1 rounded-full transition-all text-xs cursor-pointer ${selectedLanguage === "javascript"
-                ? "glass-capsule-active font-bold"
-                : "text-slate-600 hover:text-slate-900"
-                }`}
-            >
-              JavaScript
-            </button>
+            {SANDBOX_LANGUAGES.map((lang) => {
+              const isSelected = selectedLanguage === lang.id;
+              if (lang.upcoming) {
+                return (
+                  <button
+                    key={lang.id}
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    title={`${lang.label} sandbox is an upcoming feature (currently disabled)`}
+                    className="px-2.5 py-1 rounded-full text-xs flex items-center gap-1 text-slate-400 opacity-65 cursor-not-allowed select-none"
+                  >
+                    <span>{lang.label}</span>
+                    <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.2 rounded-full bg-amber-100/85 text-amber-700 border border-amber-200/80">
+                      Soon
+                    </span>
+                  </button>
+                );
+              }
+              return (
+                <button
+                  key={lang.id}
+                  type="button"
+                  onClick={() => handleLanguageChange(lang.id)}
+                  title="JavaScript executes directly in your browser Web Worker"
+                  className={`px-3 py-1 rounded-full transition-all text-xs flex items-center gap-1.5 cursor-pointer ${isSelected
+                    ? "glass-capsule-active font-bold"
+                    : "text-slate-600 hover:text-slate-900"
+                    }`}
+                >
+                  <span>{lang.label}</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Browser Live" />
+                </button>
+              );
+            })}
           </div>
 
           {/* Preset Selector */}
@@ -485,12 +437,10 @@ export default function Playground() {
 
           {/* Action 1: RUN Button */}
           <button
-            onClick={() =>
-              requireAuthAction("Execute custom code on AlgoLens Sandbox", () => handleRun())
-            }
-            disabled={isRunning || isTracing}
+            onClick={() => handleRun()}
+            disabled={isRunning || isTracing || isUpcomingLanguage}
             className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50"
-            title="Compile and run arbitrary code to view standard output and execution metrics"
+            title="Run your JavaScript code in the isolated browser Web Worker sandbox"
           >
             {isRunning ? (
               <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -502,18 +452,16 @@ export default function Playground() {
 
           {/* Action 2: TRACE Button */}
           <button
-            onClick={() =>
-              requireAuthAction("Run Debugger Trace & Visualize", () => handleTrace())
-            }
-            disabled={isTracing || isRunning || (!currentCapability.supportsTrace && selectedLanguage !== "javascript")}
-            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold shadow-md transition-all cursor-pointer ${currentCapability.supportsTrace || selectedLanguage === "javascript"
+            onClick={() => handleTrace()}
+            disabled={isTracing || isRunning || isUpcomingLanguage}
+            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold shadow-md transition-all cursor-pointer ${!isUpcomingLanguage
               ? "bg-gradient-to-r from-[#4648D4] to-[#6366F1] hover:opacity-95 text-white shadow-indigo-600/25"
               : "bg-slate-200/80 text-slate-400 cursor-not-allowed shadow-none"
               }`}
             title={
-              currentCapability.supportsTrace || selectedLanguage === "javascript"
-                ? "Capture real debugger execution events and visualize in AlgoLens"
-                : "Trace mode is currently supported for Java via OpenJDK JDI"
+              !isUpcomingLanguage
+                ? "Trace JavaScript execution step-by-step and visualize in AlgoLens"
+                : "Multi-language tracing is an upcoming feature (JavaScript tracing is live)"
             }
           >
             {isTracing ? (
@@ -774,7 +722,7 @@ export default function Playground() {
 
             <div className="text-xs text-slate-700 font-medium leading-relaxed min-h-[20px]">
               {currentStep?.explanation ||
-                "Click 'Trace & Visualize' to step through real Java program execution."}
+                "Click 'Trace & Visualize' to step through your JavaScript code in the browser sandbox."}
             </div>
           </div>
 

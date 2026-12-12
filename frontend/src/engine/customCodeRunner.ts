@@ -323,9 +323,31 @@ export function runCustomAlgorithm(
     },
 
     log(...args: unknown[]): void {
-      const msg = args.map((a) => (typeof a === "object" ? JSON.stringify(a) : String(a))).join(" ");
+      const msg = args.map((a) => formatLogValue(a)).join(" ");
       logs.push(msg);
     },
+  };
+
+  function formatLogValue(arg: unknown): string {
+    if (arg === undefined) return "undefined";
+    if (arg === null) return "null";
+    if (typeof arg === "string") return arg;
+    if (arg instanceof Error) return `${arg.name}: ${arg.message}`;
+    if (typeof arg === "object") {
+      try {
+        return JSON.stringify(arg);
+      } catch {
+        return String(arg);
+      }
+    }
+    return String(arg);
+  }
+
+  const sandboxConsole = {
+    log: (...args: unknown[]) => tracer.log(...args),
+    info: (...args: unknown[]) => tracer.log(...args),
+    warn: (...args: unknown[]) => tracer.log("[warn]", ...args),
+    error: (...args: unknown[]) => tracer.log("[error]", ...args),
   };
 
   try {
@@ -337,6 +359,7 @@ export function runCustomAlgorithm(
     const userFn = new Function(
       "arr",
       "tracer",
+      "console",
       "fetch",
       "XMLHttpRequest",
       "WebSocket",
@@ -352,6 +375,7 @@ export function runCustomAlgorithm(
     const userReturned = userFn(
       workingArray,
       tracer,
+      sandboxConsole,
       blockedApi("fetch"),
       blockedApi("XMLHttpRequest"),
       blockedApi("WebSocket"),

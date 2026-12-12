@@ -189,7 +189,7 @@ export function resolvePageSeo(req: Request): ResolvedPageSeo {
           },
           featureList: [
             "23 interactive DSA visualizers",
-            "Real-time OpenJDK JDI Java debugger trace visualization",
+            "In-browser JavaScript code sandbox & array tracer (multi-language upcoming)",
             "Algorithm Big-O side-by-side race arena",
             "Interactive BFS, DFS, and Dijkstra graph builder",
             "Socratic AI debugging tutor",

@@ -5,7 +5,7 @@ const FOOTER_LINKS = [
   { to: "/explore", label: "Explore Algorithms" },
   { to: "/visualizer/binary-search", label: "Binary Search" },
   { to: "/visualizer/merge-sort", label: "Merge Sort" },
-  { to: "/playground", label: "Java JDI Sandbox" },
+  { to: "/playground", label: "JS Code Sandbox" },
   { to: "/race", label: "Big-O Race" },
   { to: "/builder", label: "Graph Builder" },
 ];

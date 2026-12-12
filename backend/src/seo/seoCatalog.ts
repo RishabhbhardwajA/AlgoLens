@@ -282,13 +282,13 @@ export const STATIC_PUBLIC_ROUTES: StaticPublicRouteSeo[] = [
     path: "/",
     title: "AlgoLens — Interactive DSA Visualizer & Step-by-Step Debugger",
     description:
-      "See algorithms think in real-time. Step through Data Structures and Algorithms with live memory visualization, OpenJDK JDI traces, Big-O comparison races, and Socratic AI tutoring.",
+      "See algorithms think in real-time. Step through Data Structures and Algorithms with live memory visualization, an in-browser JavaScript code sandbox, Big-O comparison races, and Socratic AI tutoring.",
     keywords: [
       "DSA visualizer",
       "algorithm visualization",
       "data structures and algorithms",
       "step by step debugger",
-      "Java JDI trace",
+      "JavaScript code sandbox",
       "binary search visualizer",
       "tree traversal animation",
       "AlgoLens",
@@ -314,13 +314,13 @@ export const STATIC_PUBLIC_ROUTES: StaticPublicRouteSeo[] = [
   },
   {
     path: "/playground",
-    title: "Multi-Language Sandbox & Java JDI Debugger | AlgoLens",
+    title: "JavaScript Code Sandbox & Visualizer | AlgoLens",
     description:
-      "Execute Java, Python, C++, and JavaScript code online or step through live OpenJDK JDI traces with stack frames, local variables, and array pointer visualization.",
+      "Write, run, and step-trace custom JavaScript algorithms locally inside your browser Web Worker with array pointer visualization. Multi-language server sandboxes are coming soon.",
     keywords: [
-      "Java JDI debugger",
+      "JavaScript code sandbox",
       "online code visualizer",
-      "step by step Java trace",
+      "browser Web Worker tracer",
       "DSA code sandbox",
     ],
     ogImage: "/og/playground.png",
