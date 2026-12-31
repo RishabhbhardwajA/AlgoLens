@@ -24,7 +24,20 @@ export const DEFAULT_JAVA_LIMITATIONS = [
   "Standard output & error capped at 64KB",
 ];
 
-const MAX_STREAM_BYTES = 64 * 1024; // 64 KB hard cap for process output streams
+const MAX_STREAM_BYTES = 64 * 1024;
+// The debugger transports all frames and both program streams in one JSON document.
+const MAX_TRACE_BYTES = 2_000_000;
+
+function javaProcessEnvironment(sandboxDir: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    PATH: process.env.PATH,
+    TEMP: sandboxDir,
+    TMP: sandboxDir,
+    TMPDIR: sandboxDir,
+  };
+  if (process.platform === "win32") env.SystemRoot = process.env.SystemRoot;
+  return env;
+}
 
 /**
  * RemoteJavaTraceDispatcher
@@ -114,7 +127,7 @@ export class RemoteJavaTraceDispatcher implements TraceProvider {
       };
     }
 
-    if (request.sourceCode.length > 32 * 1024) {
+    if (Buffer.byteLength(request.sourceCode) > 32 * 1024) {
       return {
         success: false,
         language: "java",
@@ -131,10 +144,8 @@ export class RemoteJavaTraceDispatcher implements TraceProvider {
     const workerEndpoint = `${this.workerUrl.replace(/\/+$/, "")}/trace`;
     const controller = new AbortController();
     const timeoutMs = request.timeoutMs || this.defaultTimeoutMs;
-    // Allow sufficient budget for low-CPU container compilation + Render cold-start wakeups,
-    // while keeping short explicit deadlines (e.g. unit tests with timeoutMs <= 2000) tight.
-    const httpTimeoutMs =
-      timeoutMs <= 2000 ? timeoutMs + 2000 : Math.min(40_000, Math.max(timeoutMs + 22_000, 30_000));
+    // The worker applies timeoutMs to tracing. HTTP also covers compilation and startup.
+    const httpTimeoutMs = Math.min(40_000, Math.max(timeoutMs + 22_000, 30_000));
     const timeout = setTimeout(() => controller.abort(), httpTimeoutMs);
 
     try {
@@ -147,7 +158,7 @@ export class RemoteJavaTraceDispatcher implements TraceProvider {
           maxSteps: Math.min(request.maxSteps || request.maxEvents || this.defaultMaxSteps, 2000),
           timeoutMs: Math.min(timeoutMs, 10000),
         }),
-        signal: controller.signal,
+        signal: request.signal ? AbortSignal.any([controller.signal, request.signal]) : controller.signal,
       });
 
       if (!res.ok) {
@@ -289,7 +300,7 @@ export class LocalJavaTraceExecutor implements TraceProvider {
       };
     }
 
-    if (request.sourceCode.length > this.maxCodeLength) {
+    if (Buffer.byteLength(request.sourceCode) > this.maxCodeLength) {
       return {
         success: false,
         language: "java",
@@ -321,7 +332,8 @@ export class LocalJavaTraceExecutor implements TraceProvider {
       const timeoutMs = Math.min(request.timeoutMs || this.defaultTimeoutMs, 15000);
       // Allow enough headroom for javac JVM cold-start on low-CPU containers.
       const compileTimeoutMs = Math.max(timeoutMs, 15000);
-      const compileResult = await this.compileJava(sandboxDir, className, compileTimeoutMs);
+      request.signal?.throwIfAborted();
+      const compileResult = await this.compileJava(sandboxDir, className, compileTimeoutMs, request.signal);
       if (!compileResult.success) {
         return {
           success: false,
@@ -338,7 +350,8 @@ export class LocalJavaTraceExecutor implements TraceProvider {
       }
 
       const maxSteps = Math.min(request.maxSteps || request.maxEvents || this.defaultMaxSteps, 2000);
-      const traceOutput = await this.runTracer(sandboxDir, className, maxSteps, timeoutMs);
+      request.signal?.throwIfAborted();
+      const traceOutput = await this.runTracer(sandboxDir, className, maxSteps, timeoutMs, request.signal);
       return traceOutput;
     } catch (err: any) {
       return {
@@ -354,10 +367,15 @@ export class LocalJavaTraceExecutor implements TraceProvider {
       };
     } finally {
       try {
-        await fs.promises.rm(sandboxDir, { recursive: true, force: true });
+        await fs.promises.rm(sandboxDir, {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+          retryDelay: 100,
+        });
       } catch (cleanupErr: any) {
         console.error(
-          `[AlgoLens Operational Error] Failed to delete ephemeral sandbox directory '${sandboxDir}': ${cleanupErr?.message}`
+          `[AlgoScope Operational Error] Failed to delete ephemeral sandbox directory '${sandboxDir}': ${cleanupErr?.message}`
         );
       }
     }
@@ -394,7 +412,8 @@ export class LocalJavaTraceExecutor implements TraceProvider {
   private async compileJava(
     dir: string,
     className: string,
-    timeoutMs: number
+    timeoutMs: number,
+    signal?: AbortSignal
   ): Promise<{ success: boolean; output: string }> {
     return new Promise((resolve) => {
       const javaFile = `${className}.java`;
@@ -404,13 +423,17 @@ export class LocalJavaTraceExecutor implements TraceProvider {
         ["-g", "-encoding", "UTF-8", "-J-Xmx64m", "-J-XX:+UseSerialGC", "-J-XX:TieredStopAtLevel=1", javaFile],
         {
           cwd: dir,
+          env: javaProcessEnvironment(dir),
           shell: false,
+          detached: process.platform !== "win32",
           windowsHide: true,
         }
       );
 
-      let stdout = "";
-      let stderr = "";
+      const stdoutBuffer = Buffer.alloc(MAX_STREAM_BYTES);
+      const stderrBuffer = Buffer.alloc(MAX_STREAM_BYTES);
+      let outBytes = 0;
+      let errBytes = 0;
       let finished = false;
 
       const timer = setTimeout(async () => {
@@ -424,23 +447,17 @@ export class LocalJavaTraceExecutor implements TraceProvider {
         }
       }, timeoutMs);
 
-      javac.stdout?.on("data", (data: Buffer) => {
-        if (stdout.length < MAX_STREAM_BYTES) {
-          stdout += data.toString("utf8");
-        }
-      });
-
-      javac.stderr?.on("data", (data: Buffer) => {
-        if (stderr.length < MAX_STREAM_BYTES) {
-          stderr += data.toString("utf8");
-        }
-      });
+      const cancel = () => { void killProcessTree(javac); };
+      signal?.addEventListener("abort", cancel, { once: true });
+      javac.once("close", () => signal?.removeEventListener("abort", cancel));
+      javac.stdout?.on("data", (data: Buffer) => { outBytes += data.copy(stdoutBuffer, outBytes); });
+      javac.stderr?.on("data", (data: Buffer) => { errBytes += data.copy(stderrBuffer, errBytes); });
 
       javac.on("close", (code) => {
         if (!finished) {
           finished = true;
           clearTimeout(timer);
-          const fullOutput = (stdout + "\n" + stderr).trim();
+          const fullOutput = (stdoutBuffer.toString("utf8", 0, outBytes) + "\n" + stderrBuffer.toString("utf8", 0, errBytes)).trim();
           resolve({
             success: code === 0,
             output: fullOutput,
@@ -465,7 +482,8 @@ export class LocalJavaTraceExecutor implements TraceProvider {
     sandboxDir: string,
     className: string,
     maxSteps: number,
-    timeoutMs: number
+    timeoutMs: number,
+    signal?: AbortSignal
   ): Promise<TraceResult> {
     return new Promise((resolve) => {
       const java: ChildProcess = spawn(
@@ -486,17 +504,22 @@ export class LocalJavaTraceExecutor implements TraceProvider {
           className,
           "-maxSteps",
           maxSteps.toString(),
+          "-timeoutMs",
+          timeoutMs.toString(),
         ],
         {
           cwd: sandboxDir,
+          env: javaProcessEnvironment(sandboxDir),
           shell: false,
           detached: process.platform !== "win32",
           windowsHide: true,
         }
       );
 
-      let stdout = "";
-      let stderr = "";
+      const stdoutBuffer = Buffer.alloc(MAX_TRACE_BYTES);
+      const stderrBuffer = Buffer.alloc(MAX_STREAM_BYTES);
+      let outBytes = 0;
+      let errBytes = 0;
       let finished = false;
 
       const timer = setTimeout(async () => {
@@ -510,34 +533,35 @@ export class LocalJavaTraceExecutor implements TraceProvider {
             truncated: false,
             totalEvents: 0,
             error: `Execution timed out after ${timeoutMs}ms. Process tree terminated.`,
-            stdout,
-            stderr,
+            stdout: "",
+            stderr: stderrBuffer.toString("utf8", 0, errBytes),
             limitations: DEFAULT_JAVA_LIMITATIONS,
           });
         }
-      }, timeoutMs);
+      }, timeoutMs + 3000);
+      const cancel = () => { void killProcessTree(java); };
+      signal?.addEventListener("abort", cancel, { once: true });
+      java.once("close", () => signal?.removeEventListener("abort", cancel));
 
+      let overflow = false;
       java.stdout?.on("data", (data: Buffer) => {
-        if (stdout.length < MAX_STREAM_BYTES) {
-          stdout += data.toString("utf8");
-        } else if (!stdout.endsWith("[Output stream truncated]\n")) {
-          stdout += "\n[Output stream truncated]\n";
-        }
+        if (outBytes + data.length > MAX_TRACE_BYTES) overflow = true;
+        outBytes += data.copy(stdoutBuffer, outBytes);
       });
-
-      java.stderr?.on("data", (data: Buffer) => {
-        if (stderr.length < MAX_STREAM_BYTES) {
-          stderr += data.toString("utf8");
-        } else if (!stderr.endsWith("[Error stream truncated]\n")) {
-          stderr += "\n[Error stream truncated]\n";
-        }
-      });
+      java.stderr?.on("data", (data: Buffer) => { errBytes += data.copy(stderrBuffer, errBytes); });
 
       java.on("close", (code) => {
         if (!finished) {
           finished = true;
           clearTimeout(timer);
 
+          if (overflow) {
+            resolve({ success: false, language: "java", events: [], truncated: true, totalEvents: 0,
+              error: "Trace size limit exceeded", stdout: "", stderr: "", limitations: DEFAULT_JAVA_LIMITATIONS });
+            return;
+          }
+          const stdout = stdoutBuffer.toString("utf8", 0, outBytes);
+          const stderr = stderrBuffer.toString("utf8", 0, errBytes);
           const jsonStart = stdout.indexOf("{");
           const jsonEnd = stdout.lastIndexOf("}");
 

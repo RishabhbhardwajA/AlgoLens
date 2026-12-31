@@ -79,7 +79,7 @@ export function useDocumentMeta({
     upsertCanonical(canonicalUrl);
 
     upsertMeta("property", "og:type", ogType);
-    upsertMeta("property", "og:site_name", "AlgoLens");
+    upsertMeta("property", "og:site_name", "AlgoScope");
     upsertMeta("property", "og:title", title);
     upsertMeta("property", "og:description", description);
     upsertMeta("property", "og:url", canonicalUrl);

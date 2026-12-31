@@ -37,7 +37,7 @@ export interface IUserRepository {
     id: string,
     updates: { name?: string; bio?: string; avatar_url?: string }
   ): Promise<UserRecord | null>;
-  updatePassword(id: string, passwordHash: string): Promise<boolean>;
+  updatePassword(id: string, passwordHash: string, expectedHash: string): Promise<boolean>;
   getUserSummaryStats(userId: string): Promise<UserStats>;
 
   // Bookmarks & Progress
@@ -68,7 +68,7 @@ export interface IUserRepository {
   invalidateUserPasswordResets(userId: string): Promise<void>;
   createPasswordReset(userId: string, tokenHash: string, expiresAt: string): Promise<void>;
   findPasswordReset(tokenHash: string): Promise<PasswordResetRecord | null>;
-  markPasswordResetUsed(id: string): Promise<void>;
+  consumePasswordReset(id: string, passwordHash: string): Promise<boolean>;
 
   // Email OTP
   purgeExpiredOtps(): Promise<void>;
@@ -79,13 +79,15 @@ export interface IUserRepository {
     pending_password_hash: string;
     otp_hash: string;
     expires_at: string;
-  }): Promise<OtpVerificationRecord>;
-  incrementOtpAttempt(id: string): Promise<number>;
-  deleteOtpForEmail(email: string): Promise<void>;
+    cooldownMs: number;
+    previous?: Pick<OtpVerificationRecord, "id" | "otp_hash">;
+  }): Promise<boolean>;
+  incrementOtpAttempt(id: string, otpHash: string): Promise<number | null>;
+  deleteOtpVerification(id: string, otpHash: string): Promise<void>;
   finalizeVerifiedSignup(params: {
-    email: string;
-    name: string;
-    passwordHash: string;
+    id: string;
+    otpHash: string;
+    maxAttempts: number;
   }): Promise<UserRecord | null>;
 
   // Challenge Attempts & Traces

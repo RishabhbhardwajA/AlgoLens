@@ -93,6 +93,10 @@ export function InputEditor() {
   };
 
   const handleRandomize = () => {
+    if (algorithm.randomInput) {
+      handleChange(JSON.stringify(algorithm.randomInput()));
+      return;
+    }
     let rand = algorithm.defaultInput;
     const cat = algorithm.category;
 
@@ -355,7 +359,7 @@ export function InputEditor() {
       )}
 
       <div className="flex gap-2 w-full mt-0.5">
-        <button
+        {(!algorithm.lesson || algorithm.randomInput) && <button
           type="button"
           onClick={handleRandomize}
           aria-label="Generate Random Input"
@@ -363,7 +367,7 @@ export function InputEditor() {
           className="shrink-0 p-2 rounded-full bg-white/80 hover:bg-white text-slate-600 hover:text-indigo-700 transition-colors border border-white/90 ring-1 ring-slate-200/70 shadow-xs cursor-pointer"
         >
           <Dices className="w-4 h-4" />
-        </button>
+        </button>}
         <button
           type="button"
           onClick={handleRun}

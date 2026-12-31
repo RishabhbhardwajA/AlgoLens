@@ -1,29 +1,24 @@
 import type { Request, Response, NextFunction } from "express";
+import { randomUUID } from "node:crypto";
+import { recordRequest } from "../jobs/metrics.js";
 
 export function requestLogger(req: Request, res: Response, next: NextFunction) {
-  const start = Date.now();
-  const { method, originalUrl } = req;
+  const start = performance.now();
+  const requestId = randomUUID();
+  res.setHeader("X-Request-ID", requestId);
 
   res.on("finish", () => {
-    const duration = Date.now() - start;
-    const statusCode = res.statusCode;
-    const statusCategory = Math.floor(statusCode / 100);
-
-    const color =
-      statusCategory === 2
-        ? "\x1b[32m"
-        : statusCategory === 3
-        ? "\x1b[36m"
-        : statusCategory === 4
-        ? "\x1b[33m"
-        : "\x1b[31m";
-
-    const reset = "\x1b[0m";
-
+    if (req.path.startsWith("/api/")) recordRequest(res.statusCode, (performance.now() - start) / 1000);
     if (process.env.NODE_ENV !== "test") {
-      console.log(
-        `[${new Date().toISOString()}] ${method} ${originalUrl} -> ${color}${statusCode}${reset} (${duration}ms)`
-      );
+      console.log(JSON.stringify({
+        event: "http_request",
+        time: new Date().toISOString(),
+        requestId,
+        method: req.method,
+        route: typeof req.route?.path === "string" ? req.route.path : undefined,
+        status: res.statusCode,
+        durationMs: Number((performance.now() - start).toFixed(2)),
+      }));
     }
   });
 

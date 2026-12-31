@@ -5,7 +5,7 @@ import { PUBLIC_ALGORITHMS, STATIC_PUBLIC_ROUTES } from "./seoCatalog.js";
 const router = Router();
 
 export function resolveSiteOrigin(req: Request): string {
-  if (config.PUBLIC_APP_URL && !config.PUBLIC_APP_URL.includes("localhost:5173")) {
+  if (config.isProduction || (config.PUBLIC_APP_URL && !config.PUBLIC_APP_URL.includes("localhost:5173"))) {
     return config.PUBLIC_APP_URL;
   }
   const host = req.get("x-forwarded-host") || req.get("host");

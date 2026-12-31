@@ -156,7 +156,7 @@ export const reverseLinkedList: VisualizableAlgorithm<number[]> = {
           state,
           pointers: ptrs,
           nextId: nextPtrs[id],
-          isHead: prevId === null && currId === id,
+          isHead: id === (prevId ?? currId),
         };
       });
 

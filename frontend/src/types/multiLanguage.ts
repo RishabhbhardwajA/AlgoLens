@@ -1,5 +1,5 @@
 /**
- * AlgoLens — Frontend Multi-Language Execution & Tracing Types
+ * AlgoScope — Frontend Multi-Language Execution & Tracing Types
  */
 
 export type ExecutionStatus =

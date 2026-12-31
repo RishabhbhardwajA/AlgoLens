@@ -4,51 +4,57 @@ import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import passport from "./config/passport.js";
-import routes from "./routes/index.js";
+import routes, { databaseReadiness } from "./routes/index.js";
 import seoRoutes from "./seo/seoRoutes.js";
 import { resolvePageSeo, injectSeoIntoHtml } from "./seo/htmlInjector.js";
 import { config } from "./config/env.js";
 import { apiLimiter } from "./middleware/rateLimiter.js";
-import { securityHeaders, sanitizeBody } from "./middleware/security.js";
+import { securityHeaders, sanitizeBody, workerContentSecurityPolicy } from "./middleware/security.js";
 import { requestLogger } from "./middleware/logger.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { metrics } from "./jobs/metrics.js";
 
 export const app = express();
-app.set("trust proxy", 1);
+const configuredTrustProxy = process.env.TRUST_PROXY?.trim();
+app.set("trust proxy", configuredTrustProxy
+  ? (/^\d+$/.test(configuredTrustProxy) ? Number(configuredTrustProxy) : configuredTrustProxy)
+  : (config.isProduction ? 1 : false));
 app.disable("x-powered-by");
 
 // Security and Logging
 app.use(securityHeaders);
 app.use(requestLogger);
+app.get("/metrics", metrics);
 
 // CORS
-const allowedOrigins = Array.from(
-  new Set([
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:5174",
-    "http://127.0.0.1:5174",
-    "http://localhost:3000",
-    config.CLIENT_URL,
-  ])
-);
+const allowedOrigins = new Set([new URL(config.CLIENT_URL).origin, new URL(config.PUBLIC_APP_URL).origin]);
+
+function isAllowedOrigin(origin: string): boolean {
+  return allowedOrigins.has(origin) ||
+    (!config.isProduction && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
+}
 
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) return callback(null, true);
-      if (!config.isProduction && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-        return callback(null, true);
-      }
-      return callback(null, false);
+      callback(null, !origin || isAllowedOrigin(origin));
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
     maxAge: 600,
   })
 );
+
+app.get("/api/live", (_req, res) => res.json({ status: "ok" }));
+app.get("/api/health", databaseReadiness);
+app.use("/api", apiLimiter, (req, res, next) => {
+  const origin = req.get("Origin");
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && origin && !isAllowedOrigin(origin)) {
+    return res.status(403).json({ error: "Forbidden", message: "Request origin is not allowed." });
+  }
+  next();
+});
 
 // Scoped Body Parsing & Sanitization:
 // Keep 256kb limit for code execution, saved snippets, and AI trace/edge-case payloads,
@@ -66,15 +72,12 @@ app.use(sanitizeBody);
 // Passport Auth
 app.use(passport.initialize());
 
-// Rate Limiting
-app.use("/api", apiLimiter);
-
 // Mount API & Crawl Metadata Routes
 app.use("/api", routes);
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "NotFound", message: "API route not found." });
+});
 app.use("/", seoRoutes);
-
-// Error Handling
-app.use(errorHandler);
 
 // Production Static Asset & SEO-Injected SPA Fallback Configuration
 const __filename = fileURLToPath(import.meta.url);
@@ -87,6 +90,14 @@ if (fs.existsSync(frontendDist)) {
       index: false,
       maxAge: "1d",
       setHeaders(res, filePath) {
+        if (/^customCodeWorker-[\w-]+\.js$/.test(path.basename(filePath))) {
+          res.setHeader("Content-Security-Policy", workerContentSecurityPolicy);
+        }
+        if (path.dirname(filePath) === path.join(frontendDist, "assets") &&
+            /-[\w-]{8}\.[a-z0-9]+$/i.test(path.basename(filePath))) {
+          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          return;
+        }
         if (/\.(png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(filePath)) {
           res.setHeader("Cache-Control", "public, max-age=86400");
         }
@@ -98,7 +109,7 @@ if (fs.existsSync(frontendDist)) {
   let cachedIndexHtml: string | null = null;
 
   app.use((req, res, next) => {
-    if (req.method !== "GET" || req.path.startsWith("/api")) {
+    if (req.method !== "GET" && req.method !== "HEAD") {
       return next();
     }
 
@@ -117,5 +128,7 @@ if (fs.existsSync(frontendDist)) {
     return res.status(seo.statusCode).send(html);
   });
 }
+
+app.use(errorHandler);
 
 export default app;

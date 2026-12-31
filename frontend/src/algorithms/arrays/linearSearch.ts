@@ -1,3 +1,4 @@
+import { isFiniteTraceArray } from "../numericInput";
 import { resetStepCounter, step, frame } from "@/engine/stepBuilder";
 import type {
   VisualizableAlgorithm,
@@ -72,10 +73,10 @@ public:
   },
 
   validateInput(input: LinearSearchInput) {
-    if (!Array.isArray(input.array) || input.array.length === 0)
-      return { valid: false, error: "Array must be non-empty" };
-    if (typeof input.target !== "number")
-      return { valid: false, error: "Target must be a number" };
+    if (!isFiniteTraceArray(input?.array) || input.array.length === 0)
+      return { valid: false, error: "Enter 1 to 100 finite numbers." };
+    if (!Number.isFinite(input.target))
+      return { valid: false, error: "Target must be a finite number" };
     return { valid: true };
   },
 

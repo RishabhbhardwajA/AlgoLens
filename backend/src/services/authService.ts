@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { userRepository, sanitizeUser } from "../repositories/userRepository.js";
 import { config, JWT_SECRET } from "../config/env.js";
 import { emailService } from "./emailService.js";
-import type { SanitizedUser, UserStats } from "../types/index.js";
+import type { SanitizedUser, UserRecord, UserStats } from "../types/index.js";
 
 export { JWT_SECRET };
 export const JWT_EXPIRES_IN = "7d";
@@ -42,8 +42,13 @@ function generateNumericOtp(): string {
   return String(crypto.randomInt(100000, 1000000));
 }
 
-function signSessionToken(user: { id: string; email: string }): string {
-  return jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, {
+export function sessionCredentialTag(user: Pick<UserRecord, "id" | "password_hash">): string {
+  return hmacSha256(`session-credential:${user.id}:${user.password_hash ?? ""}`);
+}
+
+function signSessionToken(user: Pick<UserRecord, "id" | "email" | "password_hash">): string {
+  return jwt.sign({ id: user.id, email: user.email, credentialTag: sessionCredentialTag(user) }, JWT_SECRET, {
+    algorithm: "HS256",
     expiresIn: JWT_EXPIRES_IN,
   });
 }
@@ -85,13 +90,17 @@ export const authService = {
     const otpHash = hashOtp(cleanEmail, otpCode);
     const expiresAt = new Date(Date.now() + OTP_TTL_MS).toISOString();
 
-    await userRepository.upsertOtpVerification({
+    const stored = await userRepository.upsertOtpVerification({
       email: cleanEmail,
       pending_name: params.name.trim(),
       pending_password_hash: passwordHash,
       otp_hash: otpHash,
       expires_at: expiresAt,
+      cooldownMs: OTP_COOLDOWN_MS,
     });
+    if (!stored) {
+      throw new AuthServiceError("Please wait before requesting a new verification code.", 429);
+    }
 
     await emailService.sendOtpEmail({
       to: cleanEmail,
@@ -127,7 +136,7 @@ export const authService = {
     }
 
     if (record.attempts >= OTP_MAX_ATTEMPTS) {
-      await userRepository.deleteOtpForEmail(cleanEmail);
+      await userRepository.deleteOtpVerification(record.id, record.otp_hash);
       throw new AuthServiceError(
         "Too many failed verification attempts. Please request a new code.",
         429
@@ -141,9 +150,12 @@ export const authService = {
     );
 
     if (!matches) {
-      const nextAttempts = await userRepository.incrementOtpAttempt(record.id);
+      const nextAttempts = await userRepository.incrementOtpAttempt(record.id, record.otp_hash);
+      if (nextAttempts === null) {
+        throw new AuthServiceError("Verification code changed or expired. Please use the latest code.", 400);
+      }
       if (nextAttempts >= OTP_MAX_ATTEMPTS) {
-        await userRepository.deleteOtpForEmail(cleanEmail);
+        await userRepository.deleteOtpVerification(record.id, record.otp_hash);
         throw new AuthServiceError(
           "Too many failed verification attempts (max 5). Please register or request a new code.",
           429
@@ -158,9 +170,9 @@ export const authService = {
 
     // Complete registration & consume OTP inside a single ACID transaction
     const userRecord = await userRepository.finalizeVerifiedSignup({
-      email: cleanEmail,
-      name: record.pending_name,
-      passwordHash: record.pending_password_hash,
+      id: record.id,
+      otpHash: candidateHash,
+      maxAttempts: OTP_MAX_ATTEMPTS,
     });
 
     if (!userRecord) {
@@ -168,7 +180,7 @@ export const authService = {
     }
 
     const sanitized = sanitizeUser(userRecord);
-    const token = signSessionToken(sanitized);
+    const token = signSessionToken(userRecord);
     return { token, user: sanitized };
   },
 
@@ -198,13 +210,18 @@ export const authService = {
     const otpHash = hashOtp(cleanEmail, otpCode);
     const expiresAt = new Date(Date.now() + OTP_TTL_MS).toISOString();
 
-    await userRepository.upsertOtpVerification({
+    const stored = await userRepository.upsertOtpVerification({
       email: cleanEmail,
       pending_name: record.pending_name,
       pending_password_hash: record.pending_password_hash,
       otp_hash: otpHash,
       expires_at: expiresAt,
+      cooldownMs: OTP_COOLDOWN_MS,
+      previous: record,
     });
+    if (!stored) {
+      throw new AuthServiceError("The signup session changed. Use the latest code or try again shortly.", 429);
+    }
 
     await emailService.sendOtpEmail({
       to: cleanEmail,
@@ -219,9 +236,9 @@ export const authService = {
     };
   },
 
-  async authenticate(user: SanitizedUser): Promise<{ token: string; user: SanitizedUser }> {
+  async authenticate(user: UserRecord): Promise<{ token: string; user: SanitizedUser }> {
     const token = signSessionToken(user);
-    return { token, user };
+    return { token, user: sanitizeUser(user) };
   },
 
   /**
@@ -269,7 +286,7 @@ export const authService = {
       } | null;
       const errCode = tokenErr?.error || "token_exchange_failed";
       console.error(
-        `[Google OAuth Token Exchange Failed] status=${tokenRes.status} error=${errCode} desc=${tokenErr?.error_description || ""}`
+        `[Google OAuth Token Exchange Failed] status=${tokenRes.status} error=${errCode}`
       );
 
       if (errCode === "redirect_uri_mismatch") {
@@ -431,7 +448,7 @@ export const authService = {
     }
 
     const sanitized = sanitizeUser(finalRecord);
-    const token = signSessionToken(sanitized);
+    const token = signSessionToken(finalRecord);
     return { token, user: sanitized };
   },
 
@@ -451,7 +468,7 @@ export const authService = {
     return sanitizeUser(updated);
   },
 
-  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
+  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<string> {
     const user = await userRepository.findUserById(userId);
     if (!user) {
       throw new AuthServiceError("User not found.", 404);
@@ -470,7 +487,10 @@ export const authService = {
     }
 
     const password_hash = await bcrypt.hash(newPassword, 10);
-    await userRepository.updatePassword(userId, password_hash);
+    if (!(await userRepository.updatePassword(userId, password_hash, user.password_hash))) {
+      throw new AuthServiceError("Your password changed during this request. Sign in again.", 409);
+    }
+    return signSessionToken({ ...user, password_hash });
   },
 
   async forgotPassword(email: string): Promise<{ message: string }> {
@@ -505,7 +525,8 @@ export const authService = {
     }
 
     const password_hash = await bcrypt.hash(newPassword, 10);
-    await userRepository.updatePassword(resetRecord.user_id, password_hash);
-    await userRepository.markPasswordResetUsed(resetRecord.id);
+    if (!(await userRepository.consumePasswordReset(resetRecord.id, password_hash))) {
+      throw new AuthServiceError("This password reset token has expired or has already been used.", 400);
+    }
   },
 };

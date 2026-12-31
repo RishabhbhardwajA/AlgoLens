@@ -81,15 +81,19 @@ export const useExecutionStore = create<ExecutionStore>((set, get) => ({
       currentStepIndex: -1,
       isPlaying: false,
       hasStarted: false,
+      error: null,
     });
   },
 
   setRawInput(input: string) {
-    set({ rawInput: input, error: null });
+    if (input === get().rawInput) return;
+    clearPlay();
+    set({ rawInput: input, error: null, isPlaying: false, hasStarted: false, steps: [], currentStepIndex: -1 });
   },
 
   runAlgorithm() {
     clearPlay();
+    set({ isPlaying: false });
     const { algorithm, rawInput } = get();
     if (!algorithm) return;
 
@@ -129,12 +133,13 @@ export const useExecutionStore = create<ExecutionStore>((set, get) => ({
 
     _playInterval = setInterval(() => {
       const state = get();
-      if (state.currentStepIndex >= state.steps.length - 1) {
+      const nextIndex = state.currentStepIndex + 1;
+      if (nextIndex >= state.steps.length - 1) {
         clearPlay();
-        set({ isPlaying: false });
+        set({ currentStepIndex: state.steps.length - 1, isPlaying: false });
         return;
       }
-      set({ currentStepIndex: state.currentStepIndex + 1 });
+      set({ currentStepIndex: nextIndex });
     }, SPEED_MS[speed]);
   },
 
@@ -148,6 +153,8 @@ export const useExecutionStore = create<ExecutionStore>((set, get) => ({
     const { currentStepIndex, steps } = get();
     if (currentStepIndex < steps.length - 1) {
       set({ currentStepIndex: currentStepIndex + 1, isPlaying: false });
+    } else {
+      set({ isPlaying: false });
     }
   },
 
@@ -156,6 +163,8 @@ export const useExecutionStore = create<ExecutionStore>((set, get) => ({
     const { currentStepIndex } = get();
     if (currentStepIndex > 0) {
       set({ currentStepIndex: currentStepIndex - 1, isPlaying: false });
+    } else {
+      set({ isPlaying: false });
     }
   },
 
@@ -172,8 +181,10 @@ export const useExecutionStore = create<ExecutionStore>((set, get) => ({
   jumpTo(index: number) {
     clearPlay();
     const { steps } = get();
-    if (index >= 0 && index < steps.length) {
+    if (Number.isInteger(index) && index >= 0 && index < steps.length) {
       set({ currentStepIndex: index, isPlaying: false });
+    } else {
+      set({ isPlaying: false });
     }
   },
 

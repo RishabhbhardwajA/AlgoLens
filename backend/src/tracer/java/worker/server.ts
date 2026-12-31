@@ -1,6 +1,7 @@
 import express, { type Request, type Response } from "express";
 import { LocalJavaTraceExecutor } from "../../../services/execution/javaTraceProvider.js";
 import type { TraceRequest } from "../../../types/execution.js";
+import { workerTraceSchema } from "../../../validators/executionValidators.js";
 
 // Ensure worker role is explicitly flagged in environment
 process.env.EXECUTION_ROLE = "worker";
@@ -19,14 +20,14 @@ const parsedWorkerPort = parseInt(
 );
 const port = Number.isFinite(parsedWorkerPort) && parsedWorkerPort > 0 ? parsedWorkerPort : 5050;
 
-app.use(express.json({ limit: "64kb" }));
-
 // Security headers: deny framing, nosniff
 app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   next();
 });
+app.disable("x-powered-by");
+app.use(express.json({ limit: "256kb" }));
 
 // The worker process exclusively runs LocalJavaTraceExecutor with explicit local execution authorization
 const traceExecutor = new LocalJavaTraceExecutor({ authorizedForLocal: true });
@@ -37,7 +38,7 @@ let activeWorkerTraces = 0;
 app.get("/health", (_req: Request, res: Response) => {
   res.json({
     status: "ok",
-    service: "AlgoLens Java Trace Worker",
+    service: "AlgoScope Java Trace Worker",
     role: "worker",
     isolation: "Containerized Headless JDI Sandbox",
     activeTraces: activeWorkerTraces,
@@ -48,16 +49,16 @@ app.get("/health", (_req: Request, res: Response) => {
 
 app.post("/trace", async (req: Request, res: Response) => {
   try {
-    const { sourceCode, maxSteps, timeoutMs } = req.body;
+    const payload = workerTraceSchema.safeParse(req.body);
 
-    if (!sourceCode || typeof sourceCode !== "string") {
+    if (!payload.success) {
       return res.status(400).json({
         success: false,
         language: "java",
         events: [],
         truncated: false,
         totalEvents: 0,
-        error: "Missing or invalid 'sourceCode' payload.",
+        error: payload.error.issues[0].message,
         stdout: "",
         stderr: "",
         limitations: [],
@@ -65,6 +66,7 @@ app.post("/trace", async (req: Request, res: Response) => {
     }
 
     if (activeWorkerTraces >= MAX_WORKER_CONCURRENT_TRACES) {
+      res.setHeader("Retry-After", "2");
       return res.status(503).json({
         success: false,
         language: "java",
@@ -78,14 +80,16 @@ app.post("/trace", async (req: Request, res: Response) => {
       });
     }
 
-    const boundedSteps = Math.min(typeof maxSteps === "number" ? maxSteps : 500, 2000);
-    const boundedTimeout = Math.min(typeof timeoutMs === "number" ? timeoutMs : 10000, 10000);
+    const { sourceCode, maxSteps = 500, timeoutMs = 10000 } = payload.data;
 
+    const controller = new AbortController();
+    res.once("close", () => { if (!res.writableEnded) controller.abort(); });
     const traceReq: TraceRequest = {
+      signal: controller.signal,
       language: "java",
       sourceCode,
-      maxSteps: boundedSteps,
-      timeoutMs: boundedTimeout,
+      maxSteps: Math.min(maxSteps, 500),
+      timeoutMs,
     };
 
     activeWorkerTraces += 1;
@@ -115,7 +119,7 @@ app.post("/trace", async (req: Request, res: Response) => {
 const isDirectExecution = process.argv[1]?.includes("server") && !process.argv[1]?.includes("test");
 if (isDirectExecution || process.env.RUN_STANDALONE_WORKER === "true") {
   const workerServer = app.listen(port, "0.0.0.0", () => {
-    console.log(`[AlgoLens Java Trace Worker] Listening on port ${port} (isolated worker role)`);
+    console.log(`[AlgoScope Java Trace Worker] Listening on port ${port} (isolated worker role)`);
   });
   workerServer.keepAliveTimeout = 5000;
   workerServer.headersTimeout = 10000;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useId, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useAuthStore } from "@/store/useAuthStore";
 import { authApi } from "@/services/api";
@@ -30,6 +30,7 @@ export function AuthFormPanel({
   redirectPath = "/",
   onSuccessRedirect,
 }: AuthFormPanelProps) {
+  const fieldId = useId();
   const {
     login,
     register,
@@ -571,13 +572,14 @@ export function AuthFormPanel({
       {mode === "login" && (
         <form onSubmit={handleLoginSubmit} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+            <label htmlFor={fieldId + '-email'} className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
               Email Address
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="email"
+                id={fieldId + '-email'}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="student@university.edu"
@@ -589,7 +591,7 @@ export function AuthFormPanel({
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+              <label htmlFor={fieldId + '-password'} className="text-xs font-semibold uppercase tracking-wider text-slate-600">
                 Password
               </label>
               {!isModal && (
@@ -605,6 +607,7 @@ export function AuthFormPanel({
               <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type={showPassword ? "text" : "password"}
+                id={fieldId + '-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -647,13 +650,14 @@ export function AuthFormPanel({
       {mode === "register" && (
         <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+            <label htmlFor={fieldId + '-name'} className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
               Full Name
             </label>
             <div className="relative">
               <UserIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
+                id={fieldId + '-name'}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Alex Johnson"
@@ -664,13 +668,14 @@ export function AuthFormPanel({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+            <label htmlFor={fieldId + '-email'} className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
               Email Address
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="email"
+                id={fieldId + '-email'}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="student@university.edu"
@@ -681,13 +686,14 @@ export function AuthFormPanel({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+            <label htmlFor={fieldId + '-password'} className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
               Password
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type={showPassword ? "text" : "password"}
+                id={fieldId + '-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="8+ chars, letters & numbers"
@@ -718,13 +724,14 @@ export function AuthFormPanel({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+            <label htmlFor={fieldId + '-confirm'} className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
               Confirm Password
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type={showConfirmPassword ? "text" : "password"}
+                id={fieldId + '-confirm'}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter password"

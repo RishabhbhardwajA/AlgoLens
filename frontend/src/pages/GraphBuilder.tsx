@@ -193,7 +193,7 @@ interface GraphStep {
 
 export default function GraphBuilder() {
   useDocumentMeta({
-    title: "Interactive Graph Builder — BFS, DFS & Dijkstra Visualizer | AlgoLens",
+    title: "Interactive Graph Builder — BFS, DFS & Dijkstra Visualizer | AlgoScope",
     description:
       "Build custom directed and weighted graphs interactively and step through BFS, DFS, and Dijkstra shortest-path algorithms live.",
     canonicalPath: "/builder",
@@ -201,7 +201,7 @@ export default function GraphBuilder() {
     jsonLd: buildToolJsonLd(
       typeof window !== "undefined" ? window.location.origin : "",
       "/builder",
-      "AlgoLens Interactive Graph & Tree Builder",
+      "AlgoScope Interactive Graph & Tree Builder",
       "Interactive BFS, DFS, and Dijkstra shortest-path visualizer."
     ),
   });

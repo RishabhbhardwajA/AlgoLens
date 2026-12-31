@@ -1,21 +1,29 @@
-# AlgoLens — Interactive DSA Learning & Visual Debugging Platform
+# AlgoScope — Interactive DSA Learning & Visual Debugging Platform
 
-AlgoLens is an interactive Data Structures & Algorithms (DSA) learning and execution-debugging platform designed for computer science students, competitive programmers, and technical interview candidates.
+[Distributed execution and API](docs/distributed-execution.md) · [Benchmarks](BENCHMARKS.md) · [Engineering report](ENGINEERING_REPORT.md) · [Contributor checks](CONTRIBUTING.md)
 
-Unlike conventional code visualizers that merely render static animations, AlgoLens synchronizes source code line-by-line with AST graph animations, deterministic variable state transitions (`oldValue → newValue`), structured educational explanations (*What*, *Why*, and *Invariant*), predict-the-next-step quizzes, and an interactive Bug Lab for inspecting classic boundary mistakes.
+An optional PostgreSQL and BullMQ queue connects the authenticated Playground to a separate Java debugger. The default install keeps browser JavaScript and the synchronous API. Use trusted fixtures for local Java testing. Public execution still requires verified workload isolation.
+
+AlgoScope is an interactive Data Structures & Algorithms (DSA) learning and execution-debugging platform designed for computer science students, competitive programmers, and technical interview candidates.
+
+[Architecture](ARCHITECTURE.md) · [Algorithm inventory](ALGORITHM_INVENTORY.md) · [Expansion](ALGORITHM_EXPANSION_REPORT.md) · [Security](SECURITY_REPORT.md) · [Deployment](DEPLOYMENT.md) · [Audit](AUDIT_REPORT.md) · [Test evidence](TEST_REPORT.md) · [Changelog](CHANGELOG.md)
+
+The Explorer groups visual lessons by category, difficulty, and topic. New lessons pair bounded custom input with synchronized pseudocode, a TypeScript code reference, and interactive DP tables, graph traces, or tree states.
+
+Unlike conventional code visualizers that merely render static animations, AlgoScope synchronizes source code line-by-line with AST graph animations, deterministic variable state transitions (`oldValue → newValue`), structured educational explanations (*What*, *Why*, and *Invariant*), predict-the-next-step quizzes, and an interactive Bug Lab for inspecting classic boundary mistakes.
 
 ---
 
 ## 1. Architecture & Directory Structure
 
-AlgoLens is organized into a clean, decoupled monorepo with dedicated `frontend/` and `backend/` packages:
+AlgoScope is organized into a clean, decoupled monorepo with dedicated `frontend/` and `backend/` packages:
 
 ```text
 algolens/
 ├── frontend/                     # React 19 + TypeScript + Vite + Tailwind CSS v4
 │   ├── public/                   # Static icons and assets
 │   ├── src/
-│   │   ├── algorithms/           # 23 Implemented Algorithms across 7 categories
+│   │   ├── algorithms/           # Registered interactive DSA lessons
 │   │   │   ├── arrays/           # Binary Search, Linear Search
 │   │   │   ├── twoPointer/       # Two Sum II, Reverse String, Move Zeroes, etc.
 │   │   │   ├── sorting/          # Bubble, Insertion, Merge Sort
@@ -24,6 +32,7 @@ algolens/
 │   │   │   ├── dp/               # Climbing Stairs (Guided Recursion-to-DP lesson)
 │   │   │   ├── linkedList/       # Reverse Linked List, Floyd's Cycle Detection
 │   │   │   ├── graphs/           # BFS Graph Traversal
+│   │   │   ├── lessons/          # Shared adapters and expanded algorithm families
 │   │   │   └── registry.ts       # Algorithm lookup registry
 │   │   ├── components/           # Reusable UI & Panel Components
 │   │   │   ├── CodeEditor/       # Monaco Editor with dynamic line highlight
@@ -50,13 +59,11 @@ algolens/
 │   ├── package.json
 │   ├── tsconfig.json
 │   └── vite.config.ts
-├── backend/                      # Node.js + Express 5 + SQLite + Passport.js
-│   ├── data/                     # Persistent storage outside src/ and dist/
-│   │   ├── algolens.db           # Persistent production/dev SQLite database
-│   │   └── algolens.db.backup    # Verified data backup
+├── backend/                      # Node.js + Express 5 + PostgreSQL + Passport.js
+│   ├── drizzle/                  # PostgreSQL migrations
 │   ├── src/
 │   │   ├── config/               # Environment & JWT secret configuration
-│   │   ├── database/             # SQLite connection (node:sqlite) & schema
+│   │   ├── db/                   # PostgreSQL pool and schema
 │   │   ├── repositories/         # Parameterized SQL query repositories
 │   │   ├── services/             # Business logic (auth, bookmarks, progress)
 │   │   ├── controllers/          # Request handlers
@@ -106,7 +113,7 @@ Every execution step provides a standardized breakdown:
 - Answers provide immediate educational feedback and track score streaks without impeding normal playback when disabled.
 
 ### E. Bug Lab: Deliberate Mistakes Catalog
-AlgoLens includes 4 classic student traps with known inputs, expected behavior, root cause analyses, and side-by-side corrected code:
+AlgoScope includes 4 classic student traps with known inputs, expected behavior, root cause analyses, and side-by-side corrected code:
 1. **Binary Search Off-by-One:** `while (left < right)` skips the single-element boundary (known input `[2, 5, 8], target: 8` returning `-1`).
 2. **Binary Search Infinite Loop:** `left = mid` freezes pointer when `right - left === 1`.
 3. **Two Pointers Inverted Branch:** `sum < target` moves `right--` instead of `left++`.
@@ -126,7 +133,8 @@ Teaches dynamic programming progressively across 5 conceptual stages:
 ## 3. Quick Start & Commands
 
 ### Prerequisites
-- Node.js v20.x or v22.x (`node:sqlite` built-in)
+- Node.js 22.12 or later (CI uses Node.js 22)
+- A JDK with JDI for production builds and Java trace tests (CI uses OpenJDK 21)
 - npm v10+
 
 ### Setup
@@ -154,8 +162,9 @@ npm run dev:backend    # Starts Express API at http://localhost:5000
 npm test
 
 # Or run individually:
-npm run test:backend   # 18 tests: auth, bcrypt, JWT, SQLite repos, validation, OWASP headers, wrong pass, tampered token, prod JWT reject
-npm run test:frontend  # Tests execution engine, 23 algorithms, predictions, bug catalog, source-line sync regression
+npm run test:backend   # Auth, PostgreSQL repositories, HTTP APIs, and language execution
+npm run test:frontend  # Tests the catalog, execution engine, predictions, Bug Lab and source-line sync
+npm --prefix frontend run test:expansion  # Expanded lessons and differential tests
 ```
 
 ### Production Build & Deployment
@@ -175,19 +184,22 @@ npm --prefix backend run start:prod
 # Build production multi-stage image (includes automated test gate)
 docker build -t algolens:local .
 
-# Run container with persistent SQLite volume and healthcheck
+# Start the app, PostgreSQL, and Java tracing worker
 docker compose up -d
 
 # View live application logs
 docker compose logs -f
 ```
 
-### Kubernetes (Minikube / kind)
+### Kubernetes
 ```bash
-# Generate secret and deploy base manifests
+# Set DATABASE_URL and configure the domain, certificates, and images in the overlay first.
 kubectl create namespace algolens
-kubectl create secret generic algolens-secrets -n algolens --from-literal=JWT_SECRET="$(openssl rand -base64 48)"
-kubectl apply -k k8s/base
+kubectl create secret generic algolens-secrets -n algolens \
+  --from-literal=DATABASE_URL="$DATABASE_URL" \
+  --from-literal=JWT_SECRET="$(openssl rand -base64 48)"
+# Use k8s/overlays/self-hosted for the self-hosted ingress.
+kubectl apply -k k8s/overlays/aws
 
 # Access via port-forwarding
 kubectl port-forward svc/algolens-service 5000:5000 -n algolens
@@ -206,15 +218,15 @@ Documented in `.env.example`:
 | `NODE_ENV` | Environment mode (`development` or `production`) | `development` |
 | `JWT_SECRET` | Secret key for signing and verifying JSON Web Tokens (min 32 chars, cannot be example key in prod) | Required in prod |
 | `CLIENT_URL` | Frontend origin for CORS whitelist | `http://localhost:5173` |
-| `DATABASE_PATH` | Optional custom SQLite file path | `backend/data/algolens.db` |
+| `DATABASE_URL` | PostgreSQL connection URL | Required in production |
+| `DB_SSL` | Require TLS with database certificate and hostname verification | `false` for local development |
 
 ---
 
 ## 5. Security & Untrusted Code Execution Policy
 
-- **No Server-Side Code Execution:** User-submitted algorithm code is strictly executed on the client and is never transmitted to or executed inside the Node.js Express server process.
-- **Client-Side Web Worker Sandboxing:** Playground user code runs in a dedicated browser Web Worker (`customCodeWorker.ts`) with a strict 2500ms execution timeout. Infinite loops (e.g. `while(true){}`) trigger automatic worker termination (`worker.terminate()`), preventing the browser UI and main thread from freezing.
-- **Security Boundary Documentation:** Web Workers provide thread isolation and responsiveness against computational lockups. They are not a browser sandbox against malicious web APIs if DOM access were allowed (which is absent in worker context).
+- **Execution isolation.** The Express API dispatches server-side runs to remote providers and Java traces to a dedicated worker. The JavaScript Playground can evaluate snippets in a browser worker.
+- **Browser timeout and network policy.** The Playground terminates a worker at its execution deadline. Production responses give the compiled worker a CSP that restricts network access, script loads, and nested workers.
 - **Production Secret Enforcement:** In `production` mode, the backend halts immediately on startup if `JWT_SECRET` is missing, shorter than 32 characters, or matches any documented public example strings.
-- **Backend Protection:** Express routes utilize OWASP security headers, CORS origin restrictions, express-rate-limit guards, input validation with express-validator, and parameterized SQLite queries with WAL mode to prevent SQL injection.
-- **Password Safety:** User passwords are encrypted with bcrypt (12 salt rounds) and sensitive authentication credentials are never returned in API payloads or printed to server logs.
+- **Backend protection.** Express uses Helmet, an origin allowlist, rate limiting, and Zod validation. Drizzle parameterizes database queries.
+- **Password safety.** Local passwords are hashed with bcrypt at cost 10. Sessions use HttpOnly cookies.

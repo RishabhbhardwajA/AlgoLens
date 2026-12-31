@@ -1,0 +1,2080 @@
+[
+  {
+    "id": "min-cost-climbing-stairs",
+    "name": "Min Cost Climbing Stairs",
+    "category": "Dynamic Programming",
+    "difficulty": "Easy",
+    "subcategory": "1D DP",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(n)",
+    "description": "Find the least cost of reaching the top by taking one or two stairs.",
+    "tags": [
+      "1d dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "house-robber",
+    "name": "House Robber",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "1D DP",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(n)",
+    "description": "Find the best sum without choosing adjacent houses.",
+    "tags": [
+      "1d dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "house-robber-ii",
+    "name": "House Robber II",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "1D DP",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(n)",
+    "description": "Solve the non-adjacent selection problem on a circle.",
+    "tags": [
+      "1d dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "decode-ways",
+    "name": "Decode Ways",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "1D DP",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(n)",
+    "description": "Count valid letter decodings of a digit string.",
+    "tags": [
+      "1d dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "maximum-subarray",
+    "name": "Maximum Subarray (Kadane)",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "1D DP",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(n)",
+    "description": "Find the highest sum over a nonempty contiguous subarray.",
+    "tags": [
+      "1d dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "maximum-product-subarray",
+    "name": "Maximum Product Subarray",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "1D DP",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(n)",
+    "description": "Track the smallest and largest products ending at each index.",
+    "tags": [
+      "1d dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "perfect-squares",
+    "name": "Perfect Squares",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "1D DP",
+    "timeComplexity": "O(n√n)",
+    "spaceComplexity": "O(n)",
+    "description": "Find the minimum number of squares whose sum is n.",
+    "tags": [
+      "1d dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "integer-break",
+    "name": "Integer Break",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "1D DP",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n)",
+    "description": "Split an integer into at least two positive parts to maximize the product.",
+    "tags": [
+      "1d dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "word-break",
+    "name": "Word Break",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "1D DP",
+    "timeComplexity": "O(n²·L)",
+    "spaceComplexity": "O(n)",
+    "description": "Determine whether dictionary words can cover an entire string.",
+    "tags": [
+      "1d dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "delete-and-earn",
+    "name": "Delete and Earn",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "1D DP",
+    "timeComplexity": "O(n·v)",
+    "spaceComplexity": "O(v)",
+    "description": "Aggregate equal values and choose non-adjacent value buckets.",
+    "tags": [
+      "1d dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "longest-increasing-subsequence",
+    "name": "Longest Increasing Subsequence",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Subsequence DP",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n)",
+    "description": "Find the length of a strictly increasing subsequence.",
+    "tags": [
+      "subsequence dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "longest-decreasing-subsequence",
+    "name": "Longest Decreasing Subsequence",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Subsequence DP",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n)",
+    "description": "Find the length of a strictly decreasing subsequence.",
+    "tags": [
+      "subsequence dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "number-of-longest-increasing-subsequences",
+    "name": "Number of Longest Increasing Subsequences",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Subsequence DP",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n)",
+    "description": "Count index-distinct subsequences of maximum increasing length.",
+    "tags": [
+      "subsequence dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "longest-bitonic-subsequence",
+    "name": "Longest Bitonic Subsequence",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Subsequence DP",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n)",
+    "description": "Find the longest subsequence that increases then decreases around a peak.",
+    "tags": [
+      "subsequence dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "largest-divisible-subset",
+    "name": "Largest Divisible Subset",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Subsequence DP",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n)",
+    "description": "Reconstruct a maximum divisibility chain of positive integers.",
+    "tags": [
+      "subsequence dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "zero-one-knapsack",
+    "name": "0/1 Knapsack",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Knapsack",
+    "timeComplexity": "O(n·W)",
+    "spaceComplexity": "O(n·W)",
+    "description": "Maximize value when each item may be taken once.",
+    "tags": [
+      "knapsack",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "unbounded-knapsack",
+    "name": "Unbounded Knapsack",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Knapsack",
+    "timeComplexity": "O(n·W)",
+    "spaceComplexity": "O(n·W)",
+    "description": "Maximize value when each item may be taken repeatedly.",
+    "tags": [
+      "knapsack",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "subset-sum",
+    "name": "Subset Sum",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Subset DP",
+    "timeComplexity": "O(n·S)",
+    "spaceComplexity": "O(n·S)",
+    "description": "Test whether a subset reaches the requested sum.",
+    "tags": [
+      "subset dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "equal-sum-partition",
+    "name": "Equal Sum Partition",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Subset DP",
+    "timeComplexity": "O(n·S)",
+    "spaceComplexity": "O(n·S)",
+    "description": "Check whether nonnegative values split into two groups of equal sum.",
+    "tags": [
+      "subset dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "count-subsets-with-given-sum",
+    "name": "Count of Subsets With Given Sum",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Subset DP",
+    "timeComplexity": "O(n·S)",
+    "spaceComplexity": "O(n·S)",
+    "description": "Count index-distinct subsets that reach the target.",
+    "tags": [
+      "subset dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "minimum-subset-sum-difference",
+    "name": "Minimum Subset Sum Difference",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Subset DP",
+    "timeComplexity": "O(n·S)",
+    "spaceComplexity": "O(n·S)",
+    "description": "Find the closest possible sums of two groups.",
+    "tags": [
+      "subset dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "target-sum",
+    "name": "Target Sum",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Subset DP",
+    "timeComplexity": "O(n·S)",
+    "spaceComplexity": "O(n·S)",
+    "description": "Count plus and minus assignments with the requested total.",
+    "tags": [
+      "subset dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "coin-change-minimum-coins",
+    "name": "Coin Change — Minimum Coins",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Coin DP",
+    "timeComplexity": "O(n·A)",
+    "spaceComplexity": "O(n·A)",
+    "description": "Find the fewest coins needed for an exact amount.",
+    "tags": [
+      "coin dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "coin-change-number-of-ways",
+    "name": "Coin Change — Number of Ways",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Coin DP",
+    "timeComplexity": "O(n·A)",
+    "spaceComplexity": "O(n·A)",
+    "description": "Count unordered combinations of coin denominations.",
+    "tags": [
+      "coin dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "rod-cutting",
+    "name": "Rod Cutting",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Knapsack",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n²)",
+    "description": "Maximize revenue for an exact rod length using available prices.",
+    "tags": [
+      "knapsack",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "combination-sum-iv",
+    "name": "Combination Sum IV",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Coin DP",
+    "timeComplexity": "O(n·A)",
+    "spaceComplexity": "O(A)",
+    "description": "Count ordered sequences whose values sum to the target.",
+    "tags": [
+      "coin dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "longest-common-subsequence",
+    "name": "Longest Common Subsequence",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "String DP",
+    "timeComplexity": "O(mn)",
+    "spaceComplexity": "O(mn)",
+    "description": "Find the maximum common subsequence length of two strings.",
+    "tags": [
+      "string dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "longest-common-substring",
+    "name": "Longest Common Substring",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "String DP",
+    "timeComplexity": "O(mn)",
+    "spaceComplexity": "O(mn)",
+    "description": "Find the maximum length of a contiguous match.",
+    "tags": [
+      "string dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "edit-distance",
+    "name": "Edit Distance",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "String DP",
+    "timeComplexity": "O(mn)",
+    "spaceComplexity": "O(mn)",
+    "description": "Minimize unit-cost insertions deletions and substitutions.",
+    "tags": [
+      "string dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "distinct-subsequences",
+    "name": "Distinct Subsequences",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "String DP",
+    "timeComplexity": "O(mn)",
+    "spaceComplexity": "O(mn)",
+    "description": "Count ways to match a target as a subsequence of the source.",
+    "tags": [
+      "string dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "shortest-common-supersequence",
+    "name": "Shortest Common Supersequence",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "String DP",
+    "timeComplexity": "O(mn)",
+    "spaceComplexity": "O(mn)",
+    "description": "Reconstruct a shortest string containing both inputs as subsequences.",
+    "tags": [
+      "string dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "longest-palindromic-subsequence",
+    "name": "Longest Palindromic Subsequence",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Interval DP",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n²)",
+    "description": "Find the longest palindromic subsequence by shrinking intervals.",
+    "tags": [
+      "interval dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "longest-palindromic-substring",
+    "name": "Longest Palindromic Substring",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Interval DP",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n²)",
+    "description": "Find the longest contiguous palindrome using interval states.",
+    "tags": [
+      "interval dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "minimum-insertions-palindrome",
+    "name": "Minimum Insertions to Make a Palindrome",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "Interval DP",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n²)",
+    "description": "Find the fewest inserted characters needed to make a palindrome.",
+    "tags": [
+      "interval dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "interleaving-string",
+    "name": "Interleaving String",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "String DP",
+    "timeComplexity": "O(mn)",
+    "spaceComplexity": "O(mn)",
+    "description": "Check whether a string merges two sequences without changing their order.",
+    "tags": [
+      "string dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "wildcard-matching",
+    "name": "Wildcard Matching",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "String DP",
+    "timeComplexity": "O(mn)",
+    "spaceComplexity": "O(mn)",
+    "description": "Match a full string with one-character and arbitrary-length wildcards.",
+    "tags": [
+      "string dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "regular-expression-matching",
+    "name": "Regular Expression Matching",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "String DP",
+    "timeComplexity": "O(mn)",
+    "spaceComplexity": "O(mn)",
+    "description": "Match a full string with literals dot and repetition using a table.",
+    "tags": [
+      "string dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "unique-paths",
+    "name": "Unique Paths",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Grid DP",
+    "timeComplexity": "O(rc)",
+    "spaceComplexity": "O(rc)",
+    "description": "Count right-and-down paths across a rectangular grid.",
+    "tags": [
+      "grid dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "unique-paths-ii",
+    "name": "Unique Paths II",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Grid DP",
+    "timeComplexity": "O(rc)",
+    "spaceComplexity": "O(rc)",
+    "description": "Count paths across a grid with blocked cells.",
+    "tags": [
+      "grid dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "minimum-path-sum",
+    "name": "Minimum Path Sum",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Grid DP",
+    "timeComplexity": "O(rc)",
+    "spaceComplexity": "O(rc)",
+    "description": "Minimize the total over right-and-down paths.",
+    "tags": [
+      "grid dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "triangle-minimum-path-sum",
+    "name": "Triangle Minimum Path Sum",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Grid DP",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n²)",
+    "description": "Find a minimum path from the top of a triangle to its base.",
+    "tags": [
+      "grid dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "dungeon-game",
+    "name": "Dungeon Game",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "Grid DP",
+    "timeComplexity": "O(rc)",
+    "spaceComplexity": "O(rc)",
+    "description": "Find the least starting health needed to maintain positive health.",
+    "tags": [
+      "grid dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "maximum-falling-path-sum",
+    "name": "Maximum Falling Path Sum",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Grid DP",
+    "timeComplexity": "O(rc)",
+    "spaceComplexity": "O(rc)",
+    "description": "Maximize a top-to-bottom path with at most one column shift each row.",
+    "tags": [
+      "grid dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "maximal-square",
+    "name": "Maximal Square",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Grid DP",
+    "timeComplexity": "O(rc)",
+    "spaceComplexity": "O(rc)",
+    "description": "Find the area of the largest square of ones.",
+    "tags": [
+      "grid dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "count-square-submatrices",
+    "name": "Count Square Submatrices",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Grid DP",
+    "timeComplexity": "O(rc)",
+    "spaceComplexity": "O(rc)",
+    "description": "Count all square submatrices containing only ones.",
+    "tags": [
+      "grid dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "cherry-pickup-ii",
+    "name": "Cherry Pickup II",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "Grid DP",
+    "timeComplexity": "O(rc²)",
+    "spaceComplexity": "O(rc²)",
+    "description": "Maximize two robots’ combined collection while counting shared cells once.",
+    "tags": [
+      "grid dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "matrix-chain-multiplication",
+    "name": "Matrix Chain Multiplication",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "Interval DP",
+    "timeComplexity": "O(n³)",
+    "spaceComplexity": "O(n²)",
+    "description": "Choose the parenthesization that minimizes scalar multiplications.",
+    "tags": [
+      "interval dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "burst-balloons",
+    "name": "Burst Balloons",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "Interval DP",
+    "timeComplexity": "O(n³)",
+    "spaceComplexity": "O(n²)",
+    "description": "Optimize an interval by choosing the final balloon to burst.",
+    "tags": [
+      "interval dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "minimum-cost-cut-stick",
+    "name": "Minimum Cost to Cut a Stick",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "Interval DP",
+    "timeComplexity": "O(n³)",
+    "spaceComplexity": "O(n²)",
+    "description": "Choose cut order to minimize the total length cut.",
+    "tags": [
+      "interval dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "weighted-interval-scheduling",
+    "name": "Weighted Interval Scheduling",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "1D DP",
+    "timeComplexity": "O(n log n)",
+    "spaceComplexity": "O(n)",
+    "description": "Select a maximum-value set of compatible intervals.",
+    "tags": [
+      "1d dp",
+      "tabulation"
+    ]
+  },
+  {
+    "id": "connected-components",
+    "name": "Connected Components",
+    "category": "Graphs",
+    "difficulty": "Medium",
+    "subcategory": "Graph traversal",
+    "timeComplexity": "O(V+E)",
+    "spaceComplexity": "O(V+E)",
+    "description": "Group all vertices reachable in an undirected graph.",
+    "tags": [
+      "graph traversal"
+    ]
+  },
+  {
+    "id": "bipartite-graph",
+    "name": "Bipartite Graph",
+    "category": "Graphs",
+    "difficulty": "Medium",
+    "subcategory": "Graph traversal",
+    "timeComplexity": "O(V+E)",
+    "spaceComplexity": "O(V+E)",
+    "description": "Two-color every component and detect a conflicting edge.",
+    "tags": [
+      "graph traversal"
+    ]
+  },
+  {
+    "id": "kahn-topological-sort",
+    "name": "Kahn’s Topological Sort",
+    "category": "Graphs",
+    "difficulty": "Medium",
+    "subcategory": "Graph ordering",
+    "timeComplexity": "O(V+E)",
+    "spaceComplexity": "O(V+E)",
+    "description": "Remove zero-indegree vertices to order a directed graph.",
+    "tags": [
+      "graph ordering"
+    ]
+  },
+  {
+    "id": "bellman-ford",
+    "name": "Bellman–Ford",
+    "category": "Graphs",
+    "difficulty": "Hard",
+    "subcategory": "Shortest paths",
+    "timeComplexity": "O(VE)",
+    "spaceComplexity": "O(V)",
+    "description": "Relax directed edges and detect reachable negative cycles.",
+    "tags": [
+      "shortest paths"
+    ]
+  },
+  {
+    "id": "floyd-warshall",
+    "name": "Floyd–Warshall",
+    "category": "Graphs",
+    "difficulty": "Hard",
+    "subcategory": "Shortest paths",
+    "timeComplexity": "O(V³)",
+    "spaceComplexity": "O(V²)",
+    "description": "Compute distances for all ordered vertex pairs by adding intermediates.",
+    "tags": [
+      "shortest paths"
+    ]
+  },
+  {
+    "id": "zero-one-bfs",
+    "name": "0–1 BFS",
+    "category": "Graphs",
+    "difficulty": "Medium",
+    "subcategory": "Shortest paths",
+    "timeComplexity": "O(V+E)",
+    "spaceComplexity": "O(V+E)",
+    "description": "Compute shortest paths using a deque for edges weighted zero or one.",
+    "tags": [
+      "shortest paths"
+    ]
+  },
+  {
+    "id": "kruskal",
+    "name": "Kruskal’s Algorithm",
+    "category": "Graphs",
+    "difficulty": "Medium",
+    "subcategory": "Spanning forests",
+    "timeComplexity": "O(E log E)",
+    "spaceComplexity": "O(V+E)",
+    "description": "Build a minimum spanning forest by merging disjoint components.",
+    "tags": [
+      "spanning forests"
+    ]
+  },
+  {
+    "id": "prim",
+    "name": "Prim’s Algorithm",
+    "category": "Graphs",
+    "difficulty": "Medium",
+    "subcategory": "Spanning forests",
+    "timeComplexity": "O(V²+E)",
+    "spaceComplexity": "O(V+E)",
+    "description": "Grow a minimum spanning forest one cheapest frontier vertex at a time.",
+    "tags": [
+      "spanning forests"
+    ]
+  },
+  {
+    "id": "kosaraju",
+    "name": "Kosaraju’s Algorithm",
+    "category": "Graphs",
+    "difficulty": "Hard",
+    "subcategory": "Strong connectivity",
+    "timeComplexity": "O(V+E)",
+    "spaceComplexity": "O(V+E)",
+    "description": "Find strongly connected components using finishing order and the transpose.",
+    "tags": [
+      "strong connectivity"
+    ]
+  },
+  {
+    "id": "bridges",
+    "name": "Bridges in a Graph",
+    "category": "Graphs",
+    "difficulty": "Hard",
+    "subcategory": "Low-link analysis",
+    "timeComplexity": "O(V+E)",
+    "spaceComplexity": "O(V+E)",
+    "description": "Find undirected edges whose removal increases component count.",
+    "tags": [
+      "low-link analysis"
+    ]
+  },
+  {
+    "id": "articulation-points",
+    "name": "Articulation Points",
+    "category": "Graphs",
+    "difficulty": "Hard",
+    "subcategory": "Low-link analysis",
+    "timeComplexity": "O(V+E)",
+    "spaceComplexity": "O(V+E)",
+    "description": "Find vertices whose removal disconnects their component.",
+    "tags": [
+      "low-link analysis"
+    ]
+  },
+  {
+    "id": "shortest-path-dag",
+    "name": "Shortest Path in a DAG",
+    "category": "Graphs",
+    "difficulty": "Medium",
+    "subcategory": "Shortest paths",
+    "timeComplexity": "O(V+E)",
+    "spaceComplexity": "O(V+E)",
+    "description": "Relax reachable edges in topological order even when weights are negative.",
+    "tags": [
+      "shortest paths"
+    ]
+  },
+  {
+    "id": "minimum-depth",
+    "name": "Minimum Depth of a Binary Tree",
+    "category": "Trees",
+    "difficulty": "Easy",
+    "subcategory": "Binary tree traversal",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(w)",
+    "description": "Find the first leaf reached in breadth-first order.",
+    "tags": [
+      "binary tree traversal"
+    ]
+  },
+  {
+    "id": "diameter-binary-tree",
+    "name": "Diameter of a Binary Tree",
+    "category": "Trees",
+    "difficulty": "Easy",
+    "subcategory": "Tree DP",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(h)",
+    "description": "Combine subtree heights to find the longest path by edge count.",
+    "tags": [
+      "tree dp"
+    ]
+  },
+  {
+    "id": "maximum-path-sum",
+    "name": "Binary Tree Maximum Path Sum",
+    "category": "Trees",
+    "difficulty": "Hard",
+    "subcategory": "Tree DP",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(h)",
+    "description": "Combine positive child gains and track the best nonempty path.",
+    "tags": [
+      "tree dp"
+    ]
+  },
+  {
+    "id": "balanced-binary-tree",
+    "name": "Balanced Binary Tree",
+    "category": "Trees",
+    "difficulty": "Easy",
+    "subcategory": "Tree DP",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(h)",
+    "description": "Check the height difference at every subtree.",
+    "tags": [
+      "tree dp"
+    ]
+  },
+  {
+    "id": "symmetric-tree",
+    "name": "Symmetric Tree",
+    "category": "Trees",
+    "difficulty": "Easy",
+    "subcategory": "Binary tree traversal",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(w)",
+    "description": "Compare mirrored pairs of nodes.",
+    "tags": [
+      "binary tree traversal"
+    ]
+  },
+  {
+    "id": "zigzag-traversal",
+    "name": "Zigzag Level Order",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "Binary tree traversal",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(w)",
+    "description": "Traverse levels and alternate the displayed direction.",
+    "tags": [
+      "binary tree traversal"
+    ]
+  },
+  {
+    "id": "right-side-view",
+    "name": "Binary Tree Right Side View",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "Binary tree traversal",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(w)",
+    "description": "Select the rightmost node at each depth.",
+    "tags": [
+      "binary tree traversal"
+    ]
+  },
+  {
+    "id": "validate-bst",
+    "name": "Validate Binary Search Tree",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "BST operations",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(h)",
+    "description": "Check every node against its inherited strict value bounds.",
+    "tags": [
+      "bst operations"
+    ]
+  },
+  {
+    "id": "kth-smallest-bst",
+    "name": "Kth Smallest in a BST",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "BST operations",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(h)",
+    "description": "Count nodes in inorder until the requested rank.",
+    "tags": [
+      "bst operations"
+    ]
+  },
+  {
+    "id": "bst-insertion",
+    "name": "BST Insertion",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "BST operations",
+    "timeComplexity": "O(h)",
+    "spaceComplexity": "O(h)",
+    "description": "Descend through ordered comparisons and attach a new leaf.",
+    "tags": [
+      "bst operations"
+    ]
+  },
+  {
+    "id": "bst-deletion",
+    "name": "BST Deletion",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "BST operations",
+    "timeComplexity": "O(h)",
+    "spaceComplexity": "O(h)",
+    "description": "Remove a node and reconnect its children without violating BST order.",
+    "tags": [
+      "bst operations"
+    ]
+  },
+  {
+    "id": "balanced-bst-construction",
+    "name": "Balanced BST Construction",
+    "category": "Trees",
+    "difficulty": "Easy",
+    "subcategory": "BST operations",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(log n)",
+    "description": "Use sorted midpoints to construct a balanced BST.",
+    "tags": [
+      "bst operations"
+    ]
+  },
+  {
+    "id": "selection-sort",
+    "name": "Selection Sort",
+    "category": "Sorting",
+    "difficulty": "Easy",
+    "subcategory": "Comparison Sort",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(1)",
+    "description": "Select the smallest unsorted element for each position.",
+    "tags": [
+      "comparison sort"
+    ]
+  },
+  {
+    "id": "quick-sort",
+    "name": "Quick Sort",
+    "category": "Sorting",
+    "difficulty": "Medium",
+    "subcategory": "Comparison Sort",
+    "timeComplexity": "O(n²) worst",
+    "spaceComplexity": "O(log n)",
+    "description": "Partition the array and sort the resulting ranges.",
+    "tags": [
+      "comparison sort"
+    ]
+  },
+  {
+    "id": "heap-sort",
+    "name": "Heap Sort",
+    "category": "Sorting",
+    "difficulty": "Medium",
+    "subcategory": "Heap",
+    "timeComplexity": "O(n log n)",
+    "spaceComplexity": "O(1)",
+    "description": "Build a max heap and move maxima to the sorted suffix.",
+    "tags": [
+      "heap"
+    ]
+  },
+  {
+    "id": "counting-sort",
+    "name": "Counting Sort",
+    "category": "Sorting",
+    "difficulty": "Medium",
+    "subcategory": "Distribution Sort",
+    "timeComplexity": "O(n+k)",
+    "spaceComplexity": "O(k)",
+    "description": "Count integer occurrences and write them in value order.",
+    "tags": [
+      "distribution sort"
+    ]
+  },
+  {
+    "id": "radix-sort",
+    "name": "Radix Sort",
+    "category": "Sorting",
+    "difficulty": "Medium",
+    "subcategory": "Distribution Sort",
+    "timeComplexity": "O(d(n+b))",
+    "spaceComplexity": "O(n+b)",
+    "description": "Stably sort nonnegative integers one digit at a time.",
+    "tags": [
+      "distribution sort"
+    ]
+  },
+  {
+    "id": "bucket-sort",
+    "name": "Bucket Sort",
+    "category": "Sorting",
+    "difficulty": "Medium",
+    "subcategory": "Distribution Sort",
+    "timeComplexity": "O(n²) worst",
+    "spaceComplexity": "O(n)",
+    "description": "Distribute values into ranges then sort and concatenate those buckets.",
+    "tags": [
+      "distribution sort"
+    ]
+  },
+  {
+    "id": "shell-sort",
+    "name": "Shell Sort",
+    "category": "Sorting",
+    "difficulty": "Medium",
+    "subcategory": "Comparison Sort",
+    "timeComplexity": "O(n²) worst",
+    "spaceComplexity": "O(1)",
+    "description": "Perform insertion sorting on progressively smaller gaps.",
+    "tags": [
+      "comparison sort"
+    ]
+  },
+  {
+    "id": "lower-bound",
+    "name": "Lower Bound",
+    "category": "Arrays",
+    "difficulty": "Easy",
+    "subcategory": "Binary Search",
+    "timeComplexity": "O(log n)",
+    "spaceComplexity": "O(1)",
+    "description": "Find the first index whose value is at least the target.",
+    "tags": [
+      "binary search"
+    ]
+  },
+  {
+    "id": "upper-bound",
+    "name": "Upper Bound",
+    "category": "Arrays",
+    "difficulty": "Easy",
+    "subcategory": "Binary Search",
+    "timeComplexity": "O(log n)",
+    "spaceComplexity": "O(1)",
+    "description": "Find the first index whose value exceeds the target.",
+    "tags": [
+      "binary search"
+    ]
+  },
+  {
+    "id": "rotated-array-search",
+    "name": "Rotated Sorted Array Search",
+    "category": "Arrays",
+    "difficulty": "Medium",
+    "subcategory": "Binary Search",
+    "timeComplexity": "O(log n)",
+    "spaceComplexity": "O(1)",
+    "description": "Use the sorted half of a rotated array to locate a target.",
+    "tags": [
+      "binary search"
+    ]
+  },
+  {
+    "id": "ship-packages-capacity",
+    "name": "Binary Search on Answer — Shipping Capacity",
+    "category": "Arrays",
+    "difficulty": "Medium",
+    "subcategory": "Binary Search",
+    "timeComplexity": "O(n log S)",
+    "spaceComplexity": "O(1)",
+    "description": "Find the minimum capacity that ships ordered packages by a deadline.",
+    "tags": [
+      "binary search"
+    ]
+  },
+  {
+    "id": "quickselect",
+    "name": "Quickselect",
+    "category": "Arrays",
+    "difficulty": "Medium",
+    "subcategory": "Order Statistics",
+    "timeComplexity": "O(n²) worst",
+    "spaceComplexity": "O(1)",
+    "description": "Keep only the partition that contains the requested order statistic.",
+    "tags": [
+      "order statistics"
+    ]
+  },
+  {
+    "id": "sliding-window-maximum",
+    "name": "Sliding Window Maximum",
+    "category": "Arrays",
+    "difficulty": "Hard",
+    "subcategory": "Monotonic Queue",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(k)",
+    "description": "Keep descending candidates to report the maximum of every window.",
+    "tags": [
+      "monotonic queue"
+    ]
+  },
+  {
+    "id": "next-greater-element",
+    "name": "Next Greater Element to the Right",
+    "category": "Arrays",
+    "difficulty": "Medium",
+    "subcategory": "Monotonic Stack",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(n)",
+    "description": "Resolve each value when a greater value appears to its right.",
+    "tags": [
+      "monotonic stack"
+    ]
+  },
+  {
+    "id": "prefix-sum-queries",
+    "name": "Prefix Sum Range Queries",
+    "category": "Arrays",
+    "difficulty": "Easy",
+    "subcategory": "Prefix Sum",
+    "timeComplexity": "O(n+q)",
+    "spaceComplexity": "O(n)",
+    "description": "Answer inclusive range sums using prefix differences.",
+    "tags": [
+      "prefix sum"
+    ]
+  },
+  {
+    "id": "difference-array",
+    "name": "Difference Array Range Updates",
+    "category": "Arrays",
+    "difficulty": "Medium",
+    "subcategory": "Difference Array",
+    "timeComplexity": "O(n+q)",
+    "spaceComplexity": "O(n)",
+    "description": "Encode range additions as two boundary edits and reconstruct the array.",
+    "tags": [
+      "difference array"
+    ]
+  },
+  {
+    "id": "sparse-table",
+    "name": "Sparse Table — Range Minimum",
+    "category": "Arrays",
+    "difficulty": "Hard",
+    "subcategory": "Static Range Queries",
+    "timeComplexity": "O(n log n+q)",
+    "spaceComplexity": "O(n log n)",
+    "description": "Precompute power-of-two ranges and answer idempotent minimum queries.",
+    "tags": [
+      "static range queries"
+    ]
+  },
+  {
+    "id": "activity-selection",
+    "name": "Activity Selection",
+    "category": "Greedy",
+    "difficulty": "Medium",
+    "subcategory": "Interval Greedy",
+    "timeComplexity": "O(n log n)",
+    "spaceComplexity": "O(n)",
+    "description": "Maximize the number of compatible intervals by choosing earliest finishes.",
+    "tags": [
+      "interval greedy"
+    ]
+  },
+  {
+    "id": "fractional-knapsack",
+    "name": "Fractional Knapsack",
+    "category": "Greedy",
+    "difficulty": "Medium",
+    "subcategory": "Ratio Greedy",
+    "timeComplexity": "O(n log n)",
+    "spaceComplexity": "O(n)",
+    "description": "Fill capacity in descending value-density order.",
+    "tags": [
+      "ratio greedy"
+    ]
+  },
+  {
+    "id": "job-sequencing",
+    "name": "Job Sequencing With Deadlines",
+    "category": "Greedy",
+    "difficulty": "Medium",
+    "subcategory": "Scheduling",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n)",
+    "description": "Schedule profitable single-slot jobs at their latest available time.",
+    "tags": [
+      "scheduling"
+    ]
+  },
+  {
+    "id": "jump-game",
+    "name": "Jump Game",
+    "category": "Greedy",
+    "difficulty": "Medium",
+    "subcategory": "Reachability",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(1)",
+    "description": "Track the furthest reachable index.",
+    "tags": [
+      "reachability"
+    ]
+  },
+  {
+    "id": "jump-game-ii",
+    "name": "Jump Game II",
+    "category": "Greedy",
+    "difficulty": "Medium",
+    "subcategory": "Reachability",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(1)",
+    "description": "Count jumps by advancing across successive reachability frontiers.",
+    "tags": [
+      "reachability"
+    ]
+  },
+  {
+    "id": "gas-station",
+    "name": "Gas Station",
+    "category": "Greedy",
+    "difficulty": "Medium",
+    "subcategory": "Circular Greedy",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(1)",
+    "description": "Use deficit resets to find a viable start for a circular route.",
+    "tags": [
+      "circular greedy"
+    ]
+  },
+  {
+    "id": "minimum-platforms",
+    "name": "Minimum Platforms",
+    "category": "Greedy",
+    "difficulty": "Medium",
+    "subcategory": "Sweep Line",
+    "timeComplexity": "O(n log n)",
+    "spaceComplexity": "O(n)",
+    "description": "Find the maximum number of overlapping arrivals and departures.",
+    "tags": [
+      "sweep line"
+    ]
+  },
+  {
+    "id": "minimum-arrows",
+    "name": "Minimum Number of Arrows",
+    "category": "Greedy",
+    "difficulty": "Medium",
+    "subcategory": "Interval Greedy",
+    "timeComplexity": "O(n log n)",
+    "spaceComplexity": "O(n)",
+    "description": "Choose interval endpoints that cover as many closed intervals as possible.",
+    "tags": [
+      "interval greedy"
+    ]
+  },
+  {
+    "id": "candy-distribution",
+    "name": "Candy Distribution",
+    "category": "Greedy",
+    "difficulty": "Hard",
+    "subcategory": "Two-pass Greedy",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(n)",
+    "description": "Satisfy higher-rated neighbor constraints from both directions.",
+    "tags": [
+      "two-pass greedy"
+    ]
+  },
+  {
+    "id": "kmp",
+    "name": "Knuth–Morris–Pratt",
+    "category": "Strings",
+    "difficulty": "Medium",
+    "subcategory": "String Matching",
+    "timeComplexity": "O(n+m)",
+    "spaceComplexity": "O(m)",
+    "description": "Reuse border lengths to find overlapping pattern occurrences.",
+    "tags": [
+      "string matching"
+    ]
+  },
+  {
+    "id": "rabin-karp",
+    "name": "Rabin–Karp",
+    "category": "Strings",
+    "difficulty": "Medium",
+    "subcategory": "Rolling Hash",
+    "timeComplexity": "O(nm) worst",
+    "spaceComplexity": "O(m)",
+    "description": "Roll a window hash and verify every matching candidate.",
+    "tags": [
+      "rolling hash"
+    ]
+  },
+  {
+    "id": "z-algorithm",
+    "name": "Z Algorithm",
+    "category": "Strings",
+    "difficulty": "Medium",
+    "subcategory": "String Matching",
+    "timeComplexity": "O(n+m)",
+    "spaceComplexity": "O(n+m)",
+    "description": "Reuse the current prefix-match window to compute prefix matches.",
+    "tags": [
+      "string matching"
+    ]
+  },
+  {
+    "id": "manacher",
+    "name": "Manacher’s Algorithm",
+    "category": "Strings",
+    "difficulty": "Hard",
+    "subcategory": "Palindrome Search",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(n)",
+    "description": "Reuse mirrored radii to find a longest palindromic substring.",
+    "tags": [
+      "palindrome search"
+    ]
+  },
+  {
+    "id": "boyer-moore",
+    "name": "Boyer–Moore — Bad Character",
+    "category": "Strings",
+    "difficulty": "Hard",
+    "subcategory": "String Matching",
+    "timeComplexity": "O(nm) worst",
+    "spaceComplexity": "O(m)",
+    "description": "Skip alignments using the mismatched character’s last pattern position.",
+    "tags": [
+      "string matching"
+    ]
+  },
+  {
+    "id": "longest-common-prefix",
+    "name": "Longest Common Prefix",
+    "category": "Strings",
+    "difficulty": "Easy",
+    "subcategory": "Prefix Matching",
+    "timeComplexity": "O(nm)",
+    "spaceComplexity": "O(m)",
+    "description": "Shrink the shared prefix as each word is examined.",
+    "tags": [
+      "prefix matching"
+    ]
+  },
+  {
+    "id": "subsets",
+    "name": "Subsets",
+    "category": "Recursion",
+    "difficulty": "Medium",
+    "subcategory": "Backtracking",
+    "timeComplexity": "O(n·2ⁿ)",
+    "spaceComplexity": "O(n)",
+    "description": "Enumerate every subset of distinct values.",
+    "tags": [
+      "backtracking"
+    ]
+  },
+  {
+    "id": "subsets-ii",
+    "name": "Distinct Subsets",
+    "category": "Recursion",
+    "difficulty": "Medium",
+    "subcategory": "Backtracking",
+    "timeComplexity": "O(n·2ⁿ)",
+    "spaceComplexity": "O(n)",
+    "description": "Skip equal sibling choices to enumerate unique subsets.",
+    "tags": [
+      "backtracking"
+    ]
+  },
+  {
+    "id": "permutations",
+    "name": "Permutations",
+    "category": "Recursion",
+    "difficulty": "Medium",
+    "subcategory": "Backtracking",
+    "timeComplexity": "O(n·n!)",
+    "spaceComplexity": "O(n)",
+    "description": "Choose each unused value to enumerate permutations.",
+    "tags": [
+      "backtracking"
+    ]
+  },
+  {
+    "id": "unique-permutations",
+    "name": "Unique Permutations",
+    "category": "Recursion",
+    "difficulty": "Medium",
+    "subcategory": "Backtracking",
+    "timeComplexity": "O(n·n!)",
+    "spaceComplexity": "O(n)",
+    "description": "Guard equal sibling choices to avoid duplicate permutations.",
+    "tags": [
+      "backtracking"
+    ]
+  },
+  {
+    "id": "combination-sum",
+    "name": "Combination Sum",
+    "category": "Recursion",
+    "difficulty": "Medium",
+    "subcategory": "Backtracking",
+    "timeComplexity": "Exponential",
+    "spaceComplexity": "O(T)",
+    "description": "Explore reusable candidates without reordering combinations.",
+    "tags": [
+      "backtracking"
+    ]
+  },
+  {
+    "id": "combination-sum-ii",
+    "name": "Combination Sum II",
+    "category": "Recursion",
+    "difficulty": "Medium",
+    "subcategory": "Backtracking",
+    "timeComplexity": "O(n·2ⁿ)",
+    "spaceComplexity": "O(n)",
+    "description": "Use each index once and avoid duplicate sibling choices.",
+    "tags": [
+      "backtracking"
+    ]
+  },
+  {
+    "id": "combination-sum-iii",
+    "name": "Combination Sum III",
+    "category": "Recursion",
+    "difficulty": "Medium",
+    "subcategory": "Backtracking",
+    "timeComplexity": "O(2⁹)",
+    "spaceComplexity": "O(k)",
+    "description": "Choose distinct digits with fixed size and sum.",
+    "tags": [
+      "backtracking"
+    ]
+  },
+  {
+    "id": "n-queens",
+    "name": "N-Queens",
+    "category": "Recursion",
+    "difficulty": "Hard",
+    "subcategory": "Backtracking",
+    "timeComplexity": "O(n!)",
+    "spaceComplexity": "O(n)",
+    "description": "Place queens while excluding occupied columns and diagonals.",
+    "tags": [
+      "backtracking"
+    ]
+  },
+  {
+    "id": "generate-parentheses",
+    "name": "Generate Parentheses",
+    "category": "Recursion",
+    "difficulty": "Medium",
+    "subcategory": "Backtracking",
+    "timeComplexity": "O(n·Cₙ)",
+    "spaceComplexity": "O(n)",
+    "description": "Explore valid opening and closing choices without invalid prefixes.",
+    "tags": [
+      "backtracking"
+    ]
+  },
+  {
+    "id": "tower-of-hanoi",
+    "name": "Tower of Hanoi",
+    "category": "Recursion",
+    "difficulty": "Easy",
+    "subcategory": "Recursion",
+    "timeComplexity": "O(2ⁿ)",
+    "spaceComplexity": "O(n)",
+    "description": "Move a stack by recursively moving its smaller stack.",
+    "tags": [
+      "recursion"
+    ]
+  },
+  {
+    "id": "word-search",
+    "name": "Word Search",
+    "category": "Recursion",
+    "difficulty": "Medium",
+    "subcategory": "Backtracking",
+    "timeComplexity": "O(rc·3ᴸ)",
+    "spaceComplexity": "O(L)",
+    "description": "Find a word through adjacent grid cells without reusing a cell.",
+    "tags": [
+      "backtracking"
+    ]
+  },
+  {
+    "id": "heapify",
+    "name": "Min-Heap Construction",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "Heap",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(1)",
+    "description": "Build a min heap by sifting internal nodes downward.",
+    "tags": [
+      "heap"
+    ]
+  },
+  {
+    "id": "heap-insertion",
+    "name": "Min-Heap Insertion",
+    "category": "Trees",
+    "difficulty": "Easy",
+    "subcategory": "Heap",
+    "timeComplexity": "O(log n)",
+    "spaceComplexity": "O(1)",
+    "description": "Append a value and bubble it upward to restore heap order.",
+    "tags": [
+      "heap"
+    ]
+  },
+  {
+    "id": "heap-deletion",
+    "name": "Min-Heap Extract Minimum",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "Heap",
+    "timeComplexity": "O(log n)",
+    "spaceComplexity": "O(1)",
+    "description": "Replace the root with the last value and sift it downward.",
+    "tags": [
+      "heap"
+    ]
+  },
+  {
+    "id": "segment-tree-construction",
+    "name": "Segment Tree Construction",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "Range Trees",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(n)",
+    "description": "Build a range-sum tree by combining adjacent segments.",
+    "tags": [
+      "range trees"
+    ]
+  },
+  {
+    "id": "segment-tree-range-query",
+    "name": "Segment Tree Range Query",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "Range Trees",
+    "timeComplexity": "O(n) build, O(log n) query",
+    "spaceComplexity": "O(n)",
+    "description": "Decompose a range sum into covered segments.",
+    "tags": [
+      "range trees"
+    ]
+  },
+  {
+    "id": "segment-tree-point-update",
+    "name": "Segment Tree Point Update",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "Range Trees",
+    "timeComplexity": "O(n) build, O(log n) update",
+    "spaceComplexity": "O(n)",
+    "description": "Propagate a leaf edit back through affected intervals.",
+    "tags": [
+      "range trees"
+    ]
+  },
+  {
+    "id": "fenwick-tree",
+    "name": "Fenwick Tree — Prefix Sum",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "Range Trees",
+    "timeComplexity": "O(n) build, O(log n) query",
+    "spaceComplexity": "O(n)",
+    "description": "Sum disjoint binary-indexed prefix chunks.",
+    "tags": [
+      "range trees"
+    ]
+  },
+  {
+    "id": "trie-insertion",
+    "name": "Trie Insertion",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "Trie",
+    "timeComplexity": "O(L)",
+    "spaceComplexity": "O(L)",
+    "description": "Add missing character links and mark the end of a word.",
+    "tags": [
+      "trie"
+    ]
+  },
+  {
+    "id": "trie-search",
+    "name": "Trie Search",
+    "category": "Trees",
+    "difficulty": "Easy",
+    "subcategory": "Trie",
+    "timeComplexity": "O(L)",
+    "spaceComplexity": "O(1)",
+    "description": "Follow character branches and require a terminal node.",
+    "tags": [
+      "trie"
+    ]
+  },
+  {
+    "id": "trie-prefix-search",
+    "name": "Trie Prefix Search",
+    "category": "Trees",
+    "difficulty": "Easy",
+    "subcategory": "Trie",
+    "timeComplexity": "O(L)",
+    "spaceComplexity": "O(1)",
+    "description": "Verify that every character of a prefix has a corresponding branch.",
+    "tags": [
+      "trie"
+    ]
+  },
+  {
+    "id": "trie-deletion",
+    "name": "Trie Deletion",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "Trie",
+    "timeComplexity": "O(L)",
+    "spaceComplexity": "O(L)",
+    "description": "Clear a terminal marker and prune only unused leaf branches.",
+    "tags": [
+      "trie"
+    ]
+  },
+  {
+    "id": "euclidean-algorithm",
+    "name": "Euclidean Algorithm",
+    "category": "Number Theory",
+    "difficulty": "Easy",
+    "subcategory": "Arithmetic",
+    "timeComplexity": "O(log min(a,b))",
+    "spaceComplexity": "O(1)",
+    "description": "Replace the larger operand with its remainder until the second operand is zero.",
+    "tags": [
+      "arithmetic"
+    ]
+  },
+  {
+    "id": "sieve-of-eratosthenes",
+    "name": "Sieve of Eratosthenes",
+    "category": "Number Theory",
+    "difficulty": "Easy",
+    "subcategory": "Prime Numbers",
+    "timeComplexity": "O(n log log n)",
+    "spaceComplexity": "O(n)",
+    "description": "Mark multiples of each surviving prime.",
+    "tags": [
+      "prime numbers"
+    ]
+  },
+  {
+    "id": "fast-exponentiation",
+    "name": "Fast Exponentiation",
+    "category": "Number Theory",
+    "difficulty": "Easy",
+    "subcategory": "Arithmetic",
+    "timeComplexity": "O(log n)",
+    "spaceComplexity": "O(1)",
+    "description": "Use exponent bits to decide which squared powers to multiply.",
+    "tags": [
+      "arithmetic"
+    ]
+  },
+  {
+    "id": "frog-jump",
+    "name": "Frog Jump",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "Reachability",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n²)",
+    "description": "Track allowed previous jumps at each stone.",
+    "tags": [
+      "reachability"
+    ]
+  },
+  {
+    "id": "cherry-pickup",
+    "name": "Cherry Pickup",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "Grid DP",
+    "timeComplexity": "O(n³)",
+    "spaceComplexity": "O(n²)",
+    "description": "Coordinate the outbound route and the reversed return to collect cherries once.",
+    "tags": [
+      "grid dp"
+    ]
+  },
+  {
+    "id": "palindrome-partitioning-ii",
+    "name": "Palindrome Partitioning II",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "String DP",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n²)",
+    "description": "Use palindromic suffixes to minimize cuts in each prefix.",
+    "tags": [
+      "string dp"
+    ]
+  },
+  {
+    "id": "boolean-parenthesization",
+    "name": "Boolean Parenthesization",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "Interval DP",
+    "timeComplexity": "O(n³)",
+    "spaceComplexity": "O(n²)",
+    "description": "Count true and false parenthesizations by the last operator.",
+    "tags": [
+      "interval dp"
+    ]
+  },
+  {
+    "id": "egg-dropping",
+    "name": "Egg Dropping",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "State-space DP",
+    "timeComplexity": "O(ek)",
+    "spaceComplexity": "O(ek)",
+    "description": "Count floors distinguishable with a fixed number of eggs and moves.",
+    "tags": [
+      "state-space dp"
+    ]
+  },
+  {
+    "id": "traveling-salesman-bitmask",
+    "name": "Traveling Salesman — Bitmask DP",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "Bitmask DP",
+    "timeComplexity": "O(n²·2ⁿ)",
+    "spaceComplexity": "O(n·2ⁿ)",
+    "description": "Compute an optimal tour and reconstruct it from visited-set states.",
+    "tags": [
+      "bitmask dp"
+    ]
+  },
+  {
+    "id": "digit-dp",
+    "name": "Digit DP — Bounded Digit Sum",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "Digit DP",
+    "timeComplexity": "O(d·s·10)",
+    "spaceComplexity": "O(s)",
+    "description": "Count bounded integers with the requested digit sum.",
+    "tags": [
+      "digit dp"
+    ]
+  },
+  {
+    "id": "stock-single-transaction",
+    "name": "Stock Profit — One Transaction",
+    "category": "Dynamic Programming",
+    "difficulty": "Easy",
+    "subcategory": "Stock DP",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(1)",
+    "description": "Find the best profit under a single completed trade.",
+    "tags": [
+      "stock dp"
+    ]
+  },
+  {
+    "id": "stock-unlimited-transactions",
+    "name": "Stock Profit — Unlimited Transactions",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Stock DP",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(1)",
+    "description": "Compare cash and holding states across unrestricted trades.",
+    "tags": [
+      "stock dp"
+    ]
+  },
+  {
+    "id": "stock-two-transactions",
+    "name": "Stock Profit — Two Transactions",
+    "category": "Dynamic Programming",
+    "difficulty": "Hard",
+    "subcategory": "Stock DP",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(1)",
+    "description": "Track profit with at most two completed sales.",
+    "tags": [
+      "stock dp"
+    ]
+  },
+  {
+    "id": "stock-transaction-fee",
+    "name": "Stock Profit With Transaction Fee",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Stock DP",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(1)",
+    "description": "Apply the sale fee in the transition from holding to cash.",
+    "tags": [
+      "stock dp"
+    ]
+  },
+  {
+    "id": "stock-cooldown",
+    "name": "Stock Profit With Cooldown",
+    "category": "Dynamic Programming",
+    "difficulty": "Medium",
+    "subcategory": "Stock DP",
+    "timeComplexity": "O(n)",
+    "spaceComplexity": "O(1)",
+    "description": "Enforce a rest day after each sale before buying again.",
+    "tags": [
+      "stock dp"
+    ]
+  },
+  {
+    "id": "flood-fill",
+    "name": "Flood Fill",
+    "category": "Graphs",
+    "difficulty": "Easy",
+    "subcategory": "Grid BFS",
+    "timeComplexity": "O(rc)",
+    "spaceComplexity": "O(rc)",
+    "description": "Replace a connected region of the starting color.",
+    "tags": [
+      "grid bfs"
+    ]
+  },
+  {
+    "id": "number-of-islands",
+    "name": "Number of Islands",
+    "category": "Graphs",
+    "difficulty": "Medium",
+    "subcategory": "Grid BFS",
+    "timeComplexity": "O(rc)",
+    "spaceComplexity": "O(rc)",
+    "description": "Count orthogonally connected land components.",
+    "tags": [
+      "grid bfs"
+    ]
+  },
+  {
+    "id": "rotting-oranges",
+    "name": "Rotting Oranges",
+    "category": "Graphs",
+    "difficulty": "Medium",
+    "subcategory": "Multi-source BFS",
+    "timeComplexity": "O(rc)",
+    "spaceComplexity": "O(rc)",
+    "description": "Spread from every rotten orange in simultaneous layers.",
+    "tags": [
+      "multi-source bfs"
+    ]
+  },
+  {
+    "id": "shortest-path-binary-matrix",
+    "name": "Shortest Path in a Binary Matrix",
+    "category": "Graphs",
+    "difficulty": "Medium",
+    "subcategory": "Grid BFS",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n²)",
+    "description": "Find a shortest clear path with eight-direction movement.",
+    "tags": [
+      "grid bfs"
+    ]
+  },
+  {
+    "id": "number-of-provinces",
+    "name": "Number of Provinces",
+    "category": "Graphs",
+    "difficulty": "Medium",
+    "subcategory": "Adjacency matrix",
+    "timeComplexity": "O(n²)",
+    "spaceComplexity": "O(n)",
+    "description": "Follow matrix neighbors to label connected provinces.",
+    "tags": [
+      "adjacency matrix"
+    ]
+  },
+  {
+    "id": "tarjan-scc",
+    "name": "Tarjan’s Strongly Connected Components",
+    "category": "Graphs",
+    "difficulty": "Hard",
+    "subcategory": "Low-link analysis",
+    "timeComplexity": "O(V+E)",
+    "spaceComplexity": "O(V+E)",
+    "description": "Use one DFS and an active stack to identify strongly connected components.",
+    "tags": [
+      "low-link analysis"
+    ]
+  },
+  {
+    "id": "edmonds-karp",
+    "name": "Edmonds–Karp Maximum Flow",
+    "category": "Graphs",
+    "difficulty": "Hard",
+    "subcategory": "Network flow",
+    "timeComplexity": "O(V²+VE²)",
+    "spaceComplexity": "O(V²+E)",
+    "description": "Augment along shortest residual paths and report a minimum cut.",
+    "tags": [
+      "network flow"
+    ]
+  },
+  {
+    "id": "left-rotation",
+    "name": "BST Left Rotation",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "Tree Rotations",
+    "timeComplexity": "O(1)",
+    "spaceComplexity": "O(1)",
+    "description": "Promote the right child while preserving the inorder ordering.",
+    "tags": [
+      "tree rotations"
+    ]
+  },
+  {
+    "id": "right-rotation",
+    "name": "BST Right Rotation",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "Tree Rotations",
+    "timeComplexity": "O(1)",
+    "spaceComplexity": "O(1)",
+    "description": "Promote the left child while preserving the inorder ordering.",
+    "tags": [
+      "tree rotations"
+    ]
+  },
+  {
+    "id": "left-right-rotation",
+    "name": "BST Left–Right Rotation",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "Tree Rotations",
+    "timeComplexity": "O(1)",
+    "spaceComplexity": "O(1)",
+    "description": "Rotate the left child left and then rotate the root right.",
+    "tags": [
+      "tree rotations"
+    ]
+  },
+  {
+    "id": "right-left-rotation",
+    "name": "BST Right–Left Rotation",
+    "category": "Trees",
+    "difficulty": "Medium",
+    "subcategory": "Tree Rotations",
+    "timeComplexity": "O(1)",
+    "spaceComplexity": "O(1)",
+    "description": "Rotate the right child right and then rotate the root left.",
+    "tags": [
+      "tree rotations"
+    ]
+  },
+  {
+    "id": "avl-insertion",
+    "name": "AVL Tree Insertion",
+    "category": "Trees",
+    "difficulty": "Hard",
+    "subcategory": "Self-balancing Trees",
+    "timeComplexity": "O(log n) insert",
+    "spaceComplexity": "O(log n) stack",
+    "description": "Restore AVL balance on the edited search path after insertion.",
+    "tags": [
+      "self-balancing trees"
+    ]
+  },
+  {
+    "id": "avl-deletion",
+    "name": "AVL Tree Deletion",
+    "category": "Trees",
+    "difficulty": "Hard",
+    "subcategory": "Self-balancing Trees",
+    "timeComplexity": "O(log n) delete",
+    "spaceComplexity": "O(log n) stack",
+    "description": "Remove a key and rebalance every affected ancestor.",
+    "tags": [
+      "self-balancing trees"
+    ]
+  }
+]

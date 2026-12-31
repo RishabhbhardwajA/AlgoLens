@@ -1,0 +1,72 @@
+x-queue-settings: &queue-settings
+  QUEUE_PREFIX: ${QUEUE_PREFIX:-algoscope}
+  QUEUE_CAPACITY: ${QUEUE_CAPACITY:-50}
+  QUEUE_USER_LIMIT: ${QUEUE_USER_LIMIT:-4}
+  QUEUE_ATTEMPTS: ${QUEUE_ATTEMPTS:-3}
+  QUEUE_DEADLINE_SECONDS: ${QUEUE_DEADLINE_SECONDS:-90}
+  QUEUE_RETENTION_HOURS: ${QUEUE_RETENTION_HOURS:-24}
+services:
+  redis:
+    image: redis:8.0.5-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "192mb", "--maxmemory-policy", "noeviction"]
+    user: redis
+    volumes: ["queue-data:/data"]
+    networks: [coordination]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  algolens:
+    environment:
+      <<: *queue-settings
+      REDIS_URL: redis://redis:6379
+      QUEUE_LANES: ${QUEUE_LANES:?Set audited execution lanes}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    networks: [default, exec-net, coordination]
+    depends_on:
+      redis: { condition: service_healthy }
+  dispatcher:
+    image: algolens:local
+    command: ["node", "backend/dist/jobs/worker.js"]
+    environment:
+      <<: *queue-settings
+      NODE_ENV: production
+      PORT: "5051"
+      EXECUTION_ROLE: dispatcher
+      REDIS_URL: redis://redis:6379
+      QUEUE_LANES: ${QUEUE_LANES}
+      QUEUE_CONCURRENCY: ${QUEUE_CONCURRENCY:-2}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-algolens}:${POSTGRES_PASSWORD:-algolens}@postgres:5432/${POSTGRES_DB:-algolens}}
+      DB_SSL: ${DB_SSL:-false}
+      JAVA_TRACE_WORKER_URL: http://java-trace-worker:5050
+      ENABLE_JAVA_TRACING: ${ENABLE_JAVA_TRACING:-false}
+      JUDGE0_API_URL: ${JUDGE0_API_URL:-}
+      JUDGE0_API_KEY: ${JUDGE0_API_KEY:-}
+      JUDGE0_API_HOST: ${JUDGE0_API_HOST:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    pids_limit: 64
+    stop_grace_period: 25s
+    restart: unless-stopped
+    networks: [default, exec-net, coordination]
+    depends_on:
+      algolens: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5051/ready"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+volumes:
+  queue-data:
+networks:
+  coordination:
+    internal: true

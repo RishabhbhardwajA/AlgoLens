@@ -1,5 +1,5 @@
 # =========================================================================
-# HorizontalPodAutoscaler — AlgoLens App Pods
+# HorizontalPodAutoscaler — AlgoScope App Pods
 # =========================================================================
 # Requires the Kubernetes Metrics Server to be installed on the cluster.
 # On EKS: kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml

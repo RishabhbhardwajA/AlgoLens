@@ -18,6 +18,7 @@ spec:
         app.kubernetes.io/name: algolens-java-worker
         app.kubernetes.io/component: execution-worker
     spec:
+      automountServiceAccountToken: false
       # Optional Hardening Layer: Requires cluster with gVisor installed (e.g., GKE Sandbox or containerd runsc).
       # Leave commented out unless gVisor is explicitly verified on your target cluster.
       # runtimeClassName: gvisor

@@ -1,3 +1,4 @@
+import { isFiniteTraceArray } from "../numericInput";
 import { resetStepCounter, step, frame } from "@/engine/stepBuilder";
 import type {
   VisualizableAlgorithm,
@@ -95,7 +96,7 @@ public:
   },
 
   validateInput(input: MoveZeroesInput) {
-    if (!Array.isArray(input)) return { valid: false, error: "Input must be an array" };
+    if (!isFiniteTraceArray(input)) return { valid: false, error: "Enter up to 100 finite numbers." };
     return { valid: true };
   },
 

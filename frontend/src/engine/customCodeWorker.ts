@@ -8,7 +8,7 @@ import { runCustomAlgorithm } from "./customCodeRunner";
 function lockdownWorkerScope(): void {
   const securityViolation = (apiName: string) => () => {
     throw new Error(
-      `Security Violation: Network request (${apiName}) is strictly prohibited inside the AlgoLens execution playground.`
+      `Security Violation: Network request (${apiName}) is strictly prohibited inside the AlgoScope execution playground.`
     );
   };
 

@@ -1,3 +1,4 @@
+import { isAscending, isFiniteTraceArray } from "../numericInput";
 import { resetStepCounter, step, frame } from "@/engine/stepBuilder";
 import type {
   VisualizableAlgorithm,
@@ -98,7 +99,9 @@ public:
   },
 
   validateInput(input: RemoveDuplicatesInput) {
-    if (!Array.isArray(input)) return { valid: false, error: "Input must be an array" };
+    if (!isFiniteTraceArray(input) || !isAscending(input)) {
+      return { valid: false, error: "Enter up to 100 finite numbers sorted in ascending order." };
+    }
     return { valid: true };
   },
 

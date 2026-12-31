@@ -1,5 +1,5 @@
 import { useEffect, useCallback, useState, useRef } from "react";
-import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
 import { useExecutionStore } from "@/engine/useExecutionController";
 import { getAlgorithm } from "@/algorithms/registry";
 import { CodeEditorPanel } from "@/components/CodeEditor/CodeEditorPanel";
@@ -68,19 +68,19 @@ export default function VisualizerPage() {
 
   useDocumentMeta({
     title: matchedMeta
-      ? `${matchedMeta.name} Visualizer (${matchedMeta.timeComplexity}) | AlgoLens`
+      ? `${matchedMeta.name} Visualizer (${matchedMeta.timeComplexity}) | AlgoScope`
       : algorithm
-        ? `${algorithm.name} Visualizer | AlgoLens`
-        : "Algorithm Visualizer | AlgoLens",
+        ? `${algorithm.name} Visualizer | AlgoScope`
+        : "Algorithm Visualizer | AlgoScope",
     description: matchedMeta
       ? `${matchedMeta.description} Step through ${matchedMeta.name} interactively with ${matchedMeta.timeComplexity} time and ${matchedMeta.spaceComplexity} space complexity tracking.`
       : "Interactive step-by-step DSA visualization and live execution debugger.",
     keywords: matchedMeta
-      ? [matchedMeta.name, matchedMeta.category, ...matchedMeta.tags, "DSA visualizer", "AlgoLens"]
-      : ["DSA visualizer", "AlgoLens"],
+      ? [matchedMeta.name, matchedMeta.category, ...matchedMeta.tags, "DSA visualizer", "AlgoScope"]
+      : ["DSA visualizer", "AlgoScope"],
     canonicalPath: matchedMeta ? `/visualizer/${matchedMeta.id}` : `/visualizer/${routeTargetId}`,
     ogType: matchedMeta ? "article" : "website",
-    ogImage: matchedMeta ? `/og/${matchedMeta.id}.png` : "/og-image.png",
+    ogImage: matchedMeta?.ogImage ?? (matchedMeta ? `/og/${matchedMeta.id}.png` : "/og-image.png"),
     jsonLd:
       matchedMeta && typeof window !== "undefined"
         ? buildAlgorithmJsonLd(window.location.origin, matchedMeta)
@@ -124,6 +124,10 @@ export default function VisualizerPage() {
       return;
     }
     loadAlgorithm(alg);
+    return () => {
+      const execution = useExecutionStore.getState();
+      if (execution.algorithm?.id === alg.id) execution.reset();
+    };
   }, [routeTargetId, loadAlgorithm, navigate]);
 
   useEffect(() => {
@@ -399,6 +403,28 @@ export default function VisualizerPage() {
 
       {activeTab === "complexity" && <ComplexityMatrix algorithm={algorithm} />}
       {activeTab === "benchmarks" && <Benchmarks algorithm={algorithm} />}
+      {activeTab === "complexity" && algorithm.lesson && (
+        <section className="panel mx-3 mb-4 grid gap-4 rounded-3xl p-5 text-sm md:grid-cols-2" aria-label="Algorithm lesson">
+          <div><h2 className="font-semibold text-indigo-800">{algorithm.lesson.approach}</h2><p>{algorithm.description}</p></div>
+          <div><h2 className="font-semibold text-indigo-800">Application</h2><p>{algorithm.lesson.application}</p></div>
+          <div><h2 className="font-semibold text-indigo-800">Input limits</h2><p>{algorithm.lesson.constraints}</p></div>
+          <div><h2 className="font-semibold text-indigo-800">Common mistake</h2><p>{algorithm.lesson.pitfall}</p></div>
+          <div>
+            <h2 className="font-semibold text-indigo-800">Default example</h2>
+            <pre className="overflow-x-auto text-xs">{algorithm.defaultInput}{"\n→ "}{JSON.stringify(algorithm.lesson.exampleOutput)}</pre>
+          </div>
+          <div>
+            <h2 className="font-semibold text-indigo-800">Related algorithms</h2>
+            <ul className="list-disc pl-5">
+              {ALGORITHM_META.filter((item) => item.id !== algorithm.id && item.category === algorithm.category)
+                .sort((a, b) => Number(b.subcategory === algorithm.lesson?.approach) - Number(a.subcategory === algorithm.lesson?.approach))
+                .slice(0, 4).map((item) => (
+                  <li key={item.id}><Link className="text-indigo-700 underline" to={`/visualizer/${item.id}`}>{item.name}</Link></li>
+                ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
       {/* Main 12-Column Spatial Grid Layout */}
       <main
@@ -428,7 +454,7 @@ export default function VisualizerPage() {
           >
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-indigo-700" />
-              <span className="text-xs font-semibold text-indigo-700">AST Graph Canvas</span>
+              <span className="text-xs font-semibold text-indigo-700">{algorithm.lesson ? "Execution Canvas" : "AST Graph Canvas"}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-bold tracking-widest uppercase px-2.5 py-0.5 rounded-full bg-white/85 text-slate-600 border border-slate-200/80">

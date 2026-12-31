@@ -119,7 +119,7 @@ function getElementBarColor(state: ArrayElement["state"], isNegative = false): s
 
 export default function AlgorithmRace() {
   useDocumentMeta({
-    title: "Algorithm Big-O Race — Side-by-Side Complexity Comparison | AlgoLens",
+    title: "Algorithm Big-O Race — Side-by-Side Complexity Comparison | AlgoScope",
     description:
       "Compare sorting and searching algorithms side-by-side on identical inputs to inspect real comparisons, swaps, and Big-O execution counts.",
     canonicalPath: "/race",
@@ -127,7 +127,7 @@ export default function AlgorithmRace() {
     jsonLd: buildToolJsonLd(
       typeof window !== "undefined" ? window.location.origin : "",
       "/race",
-      "AlgoLens Algorithm Big-O Race",
+      "AlgoScope Algorithm Big-O Race",
       "Side-by-side algorithm step execution comparison tool."
     ),
   });

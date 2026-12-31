@@ -16,42 +16,8 @@ export async function fetchCapabilities(): Promise<LanguageCapability[]> {
     }
     const data = await res.json();
     return data.languages || [];
-  } catch (err: any) {
-    console.error("Error fetching language capabilities:", err);
-    return [
-      {
-        language: "java",
-        displayName: "Java",
-        version: "OpenJDK 17 / 24",
-        supportsRun: true,
-        supportsTrace: true,
-        limitations: ["Captured up to 500 steps"],
-      },
-      {
-        language: "python",
-        displayName: "Python",
-        version: "3.10+",
-        supportsRun: true,
-        supportsTrace: false,
-        limitations: ["Trace coming soon"],
-      },
-      {
-        language: "cpp",
-        displayName: "C++",
-        version: "GCC 11+",
-        supportsRun: true,
-        supportsTrace: false,
-        limitations: ["Trace coming soon"],
-      },
-      {
-        language: "javascript",
-        displayName: "JavaScript",
-        version: "Node.js 18+",
-        supportsRun: true,
-        supportsTrace: false,
-        limitations: ["Trace coming soon"],
-      },
-    ];
+  } catch {
+    return [];
   }
 }
 

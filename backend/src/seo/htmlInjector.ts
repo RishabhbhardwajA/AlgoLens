@@ -59,12 +59,12 @@ export function resolvePageSeo(req: Request): ResolvedPageSeo {
       "/forgot-password": "Reset Password",
       "/profile": "Profile & Progress",
     };
-    const pageTitle = `${labelMap[effectivePath] || "Account"} | AlgoLens`;
+    const pageTitle = `${labelMap[effectivePath] || "Account"} | AlgoScope`;
     return {
       statusCode: 200,
       title: pageTitle,
-      description: "AlgoLens account and authentication utilities.",
-      keywords: "AlgoLens, account, DSA learning",
+      description: "AlgoScope account and authentication utilities.",
+      keywords: "AlgoScope, account, DSA learning",
       canonicalUrl: `${origin}${effectivePath}`,
       robots: "noindex, nofollow",
       ogType: "website",
@@ -86,22 +86,22 @@ export function resolvePageSeo(req: Request): ResolvedPageSeo {
     if (!alg) {
       return {
         statusCode: 404,
-        title: "Algorithm Not Found | AlgoLens",
+        title: "Algorithm Not Found | AlgoScope",
         description: "The requested algorithm visualizer could not be found.",
-        keywords: "AlgoLens, DSA visualizer",
+        keywords: "AlgoScope, DSA visualizer",
         canonicalUrl: `${origin}/explore`,
         robots: "noindex, nofollow",
         ogType: "website",
         ogImageUrl: `${origin}/og-image.png`,
         jsonLd: [],
-        crawlerSummaryHtml: `<main><h1>Algorithm Not Found</h1><p>Explore all algorithms at <a href="/explore">AlgoLens Explorer</a>.</p></main>`,
+        crawlerSummaryHtml: `<main><h1>Algorithm Not Found</h1><p>Explore all algorithms at <a href="/explore">AlgoScope Explorer</a>.</p></main>`,
       };
     }
 
     const canonicalUrl = `${origin}/visualizer/${alg.id}`;
-    const title = `${alg.name} Visualizer (${alg.timeComplexity}) | AlgoLens`;
+    const title = `${alg.name} Visualizer (${alg.timeComplexity}) | AlgoScope`;
     const description = `${alg.description} Step through ${alg.name} interactively with ${alg.timeComplexity} time and ${alg.spaceComplexity} space complexity tracking, call stack frames, and code sync.`;
-    const ogImageUrl = `${origin}/og/${alg.id}.png`;
+    const ogImageUrl = `${origin}${alg.ogImage ?? `/og/${alg.id}.png`}`;
 
     const jsonLd: Record<string, unknown>[] = [
       {
@@ -121,7 +121,7 @@ export function resolvePageSeo(req: Request): ResolvedPageSeo {
         },
         provider: {
           "@type": "Organization",
-          name: "AlgoLens",
+          name: "AlgoScope",
           url: origin,
         },
       },
@@ -135,7 +135,7 @@ export function resolvePageSeo(req: Request): ResolvedPageSeo {
         proficiencyLevel: alg.difficulty,
         author: {
           "@type": "Organization",
-          name: "AlgoLens",
+          name: "AlgoScope",
         },
       },
     ];
@@ -154,7 +154,7 @@ export function resolvePageSeo(req: Request): ResolvedPageSeo {
       statusCode: 200,
       title,
       description,
-      keywords: [alg.name, alg.category, ...alg.tags, "DSA visualizer", "AlgoLens"].join(", "),
+      keywords: [alg.name, alg.category, ...alg.tags, "DSA visualizer", "AlgoScope"].join(", "),
       canonicalUrl,
       robots: indexDirectives,
       ogType: "article",
@@ -176,7 +176,7 @@ export function resolvePageSeo(req: Request): ResolvedPageSeo {
         {
           "@context": "https://schema.org",
           "@type": "SoftwareApplication",
-          name: "AlgoLens",
+          name: "AlgoScope",
           applicationCategory: "EducationalApplication",
           operatingSystem: "Web",
           url: origin,
@@ -188,7 +188,7 @@ export function resolvePageSeo(req: Request): ResolvedPageSeo {
             priceCurrency: "USD",
           },
           featureList: [
-            "23 interactive DSA visualizers",
+            `${PUBLIC_ALGORITHMS.length} interactive DSA visualizers`,
             "In-browser JavaScript code sandbox & array tracer (multi-language upcoming)",
             "Algorithm Big-O side-by-side race arena",
             "Interactive BFS, DFS, and Dijkstra graph builder",
@@ -198,7 +198,7 @@ export function resolvePageSeo(req: Request): ResolvedPageSeo {
         {
           "@context": "https://schema.org",
           "@type": "WebSite",
-          name: "AlgoLens",
+          name: "AlgoScope",
           url: origin,
           potentialAction: {
             "@type": "SearchAction",
@@ -211,7 +211,7 @@ export function resolvePageSeo(req: Request): ResolvedPageSeo {
       jsonLd.push({
         "@context": "https://schema.org",
         "@type": "CollectionPage",
-        name: "AlgoLens Algorithm Explorer",
+        name: "AlgoScope Algorithm Explorer",
         description: staticRoute.description,
         url: canonicalUrl,
         mainEntity: {
@@ -229,7 +229,7 @@ export function resolvePageSeo(req: Request): ResolvedPageSeo {
       jsonLd.push({
         "@context": "https://schema.org",
         "@type": "WebApplication",
-        name: staticRoute.title.replace(" | AlgoLens", ""),
+        name: staticRoute.title.replace(" | AlgoScope", ""),
         applicationCategory: "EducationalApplication",
         operatingSystem: "Web",
         url: canonicalUrl,
@@ -243,7 +243,7 @@ export function resolvePageSeo(req: Request): ResolvedPageSeo {
 
     const crawlerSummaryHtml = `
       <main data-seo-fallback="true" style="max-width:860px;margin:48px auto;padding:24px;font-family:Inter,sans-serif;">
-        <h1>${escapeHtml(staticRoute.title.replace(" | AlgoLens", ""))}</h1>
+        <h1>${escapeHtml(staticRoute.title.replace(" | AlgoScope", ""))}</h1>
         <p>${escapeHtml(staticRoute.description)}</p>
         <nav aria-label="Popular visualizers"><a href="/explore">Explore Algorithms</a> · ${linksHtml}</nav>
       </main>
@@ -266,9 +266,9 @@ export function resolvePageSeo(req: Request): ResolvedPageSeo {
   // 5. Unknown route -> genuine HTTP 404 + noindex (no soft-404)
   return {
     statusCode: 404,
-    title: "404 — Page Not Found | AlgoLens",
-    description: "The page you are looking for does not exist on AlgoLens.",
-    keywords: "AlgoLens",
+    title: "404 — Page Not Found | AlgoScope",
+    description: "The page you are looking for does not exist on AlgoScope.",
+    keywords: "AlgoScope",
     canonicalUrl: `${origin}/`,
     robots: "noindex, nofollow",
     ogType: "website",
@@ -293,7 +293,7 @@ export function injectSeoIntoHtml(templateHtml: string, seo: ResolvedPageSeo): s
     `<meta name="robots" content="${escapeHtml(seo.robots)}" />`,
     `<link rel="canonical" href="${escapeHtml(seo.canonicalUrl)}" />`,
     `<meta property="og:type" content="${seo.ogType}" />`,
-    `<meta property="og:site_name" content="AlgoLens" />`,
+    `<meta property="og:site_name" content="AlgoScope" />`,
     `<meta property="og:title" content="${escapeHtml(seo.title)}" />`,
     `<meta property="og:description" content="${escapeHtml(seo.description)}" />`,
     `<meta property="og:url" content="${escapeHtml(seo.canonicalUrl)}" />`,

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 436 112" fill="none" role="img" aria-labelledby="algolens-logo-title">
-  <title id="algolens-logo-title">AlgoLens — Interactive DSA Platform</title>
+  <title id="algolens-logo-title">AlgoScope — Interactive DSA Platform</title>
   <defs>
     <clipPath id="algolens-logo-clip">
       <circle cx="64" cy="64" r="53" />
@@ -77,7 +77,7 @@
   <!-- Brand Wordmark + Tracked Subtitle -->
   <g id="algolens-wordmark">
     <text x="122" y="64" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-weight="800" font-size="46" letter-spacing="-1.2">
-      <tspan fill="#F4F5F7">Algo</tspan><tspan fill="url(#algolens-word-lens)">Lens</tspan>
+      <tspan fill="#F4F5F7">Algo</tspan><tspan fill="url(#algolens-word-lens)">Scope</tspan>
     </text>
     <text x="124" y="88" font-family="Inter, system-ui, sans-serif" font-weight="500" font-size="14" letter-spacing="1.35" fill="#98A6B8">
       Interactive DSA Platform

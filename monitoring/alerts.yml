@@ -1,0 +1,19 @@
+groups:
+  - name: algoscope
+    rules:
+      - alert: ExecutionDependencyDown
+        expr: up{job="algoscope"} == 0 or algoscope_database_up == 0 or algoscope_redis_up == 0 or algoscope_workers == 0
+        for: 1m
+        annotations: { summary: "Check API scrape, database, Redis connectivity and dispatcher heartbeats" }
+      - alert: ExecutionBacklog
+        expr: algoscope_jobs{status="QUEUED"} > 20 and algoscope_wait{status="QUEUED"} > 15
+        for: 2m
+        annotations: { summary: "Check sandbox capacity and scale the affected lane" }
+      - alert: ApiErrors
+        expr: sum(rate(algoscope_requests_total{status="5xx"}[5m])) / sum(rate(algoscope_requests_total[5m])) > 0.05
+        for: 3m
+        annotations: { summary: "Inspect affected request IDs and upstream health" }
+      - alert: ApiMemoryPressure
+        expr: algoscope_process_rss_bytes > 450000000
+        for: 5m
+        annotations: { summary: "Inspect API memory usage against its container limit" }

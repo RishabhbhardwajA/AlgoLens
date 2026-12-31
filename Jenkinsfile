@@ -1,5 +1,5 @@
 // =========================================================================
-// AlgoLens — Jenkins Declarative Pipeline
+// AlgoScope — Jenkins Declarative Pipeline
 // =========================================================================
 // Prerequisites (configure once in Jenkins):
 //
@@ -11,7 +11,7 @@
 //
 //   Plugins required:
 //     - Pipeline, Git, Docker Pipeline, Kubernetes CLI, Credentials Binding
-//     - Optionally: Trivy (or run via shell), Blue Ocean (UI)
+//     - Provision a verified Trivy CLI on the build agent. Blue Ocean is optional.
 //
 //   Environment variables (Manage Jenkins → System → Global Properties):
 //     DOCKER_REGISTRY   = docker.io/YOUR_DOCKERHUB_USERNAME
@@ -43,16 +43,16 @@ pipeline {
         booleanParam(
             name: 'SKIP_TESTS',
             defaultValue: false,
-            description: 'Skip test suite (use only for hotfix deploys)'
+            description: 'Skip test suite for build-only runs'
         )
         booleanParam(
             name: 'SKIP_TRIVY',
             defaultValue: false,
-            description: 'Skip Trivy vulnerability scan (not recommended for main)'
+            description: 'Skip Trivy for build-only runs'
         )
         booleanParam(
             name: 'DEPLOY',
-            defaultValue: true,
+            defaultValue: false,
             description: 'Deploy to Kubernetes after successful build and scan'
         )
         string(
@@ -83,6 +83,11 @@ pipeline {
         // -----------------------------------------------------------------------
         stage('Checkout') {
             steps {
+                script {
+                    if (params.DEPLOY && (params.SKIP_TESTS || params.SKIP_TRIVY || params.BRANCH != 'main')) {
+                        error('Deployments require main, the complete test suite, and the image vulnerability scan.')
+                    }
+                }
                 checkout([
                     $class: 'GitSCM',
                     branches: [[name: "*/${params.BRANCH}"]],
@@ -134,6 +139,7 @@ pipeline {
                 stage('Type-Check') {
                     steps {
                         sh 'npm run typecheck'
+                        sh 'npm audit --audit-level=high'
                     }
                 }
             }
@@ -197,12 +203,10 @@ pipeline {
             }
             steps {
                 script {
-                    // Install Trivy if not already on the Jenkins agent
+                    // Keep verification independent of mutable remote install scripts.
                     sh '''
-                        if ! command -v trivy &> /dev/null; then
-                            echo "Installing Trivy..."
-                            curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
-                        fi
+                        trivy --version
+                        trivy fs --scanners secret --exit-code 1 --skip-dirs node_modules --skip-dirs frontend/dist --skip-dirs backend/dist .
                     '''
                     // Scan app image — exit 1 on CRITICAL or HIGH CVEs (blocks deploy)
                     sh """
@@ -328,7 +332,7 @@ pipeline {
             echo "❌ Pipeline FAILED — check console output above"
             // Uncomment and configure for Slack/email notifications:
             // slackSend channel: '#algolens-deploys', color: 'danger',
-            //   message: "❌ AlgoLens build #${BUILD_NUMBER} failed: ${BUILD_URL}"
+            //   message: "❌ AlgoScope build #${BUILD_NUMBER} failed: ${BUILD_URL}"
         }
         always {
             // Clean up dangling Docker images to prevent disk fill on the agent

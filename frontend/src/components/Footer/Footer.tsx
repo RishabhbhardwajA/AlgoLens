@@ -43,7 +43,7 @@ export function Footer() {
 
         <div className="text-center md:text-left border-t border-slate-200/50 pt-4 flex flex-col sm:flex-row justify-between items-center gap-2">
           <p className="text-[12px]" style={{ color: "#475569" }}>
-            © 2026 AlgoLens — Visualize. Understand. Master.
+            © 2026 AlgoScope — Visualize. Understand. Master.
           </p>
           <p className="text-[11px] text-slate-600">
             Interactive Data Structures, Algorithms &amp; Java JDI Debugger Stepping

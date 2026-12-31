@@ -1,5 +1,5 @@
 // ============================================================
-// AlgoLens Execution Engine — Core Types
+// AlgoScope Execution Engine — Core Types
 // ============================================================
 
 // -----------------------------------------------------------
@@ -164,6 +164,29 @@ export interface GridCell {
   state: "default" | "visited" | "current" | "path" | "exploring";
 }
 
+export type TraceCell = number | string | boolean | null;
+export type TraceCoordinate = readonly [row: number, column: number];
+
+export interface TraceTable {
+  title: string;
+  values: readonly (readonly TraceCell[])[];
+  rowLabels?: readonly string[];
+  columnLabels?: readonly string[];
+  active?: TraceCoordinate;
+  dependencies?: readonly TraceCoordinate[];
+}
+
+export interface TraceGraph {
+  vertices: number;
+  directed: boolean;
+  edges: readonly { from: number; to: number; weight?: number }[];
+  activeVertex?: number;
+  activeEdge?: number;
+  markedEdges?: readonly number[];
+  visited?: readonly number[];
+  groups?: readonly number[];
+}
+
 export type VisualizationState =
   | { type: "array"; elements: ArrayElement[]; pointers?: Record<string, number> }
   | { type: "grid"; grid: GridCell[][]; current?: { row: number; col: number } }
@@ -181,6 +204,7 @@ export type VisualizationState =
       pointers?: Record<string, string | null>;
     }
   | { type: "stack"; elements: StackElement[] }
+  | { type: "trace-table"; table: TraceTable; graph?: TraceGraph }
   | { type: "none" };
 
 // -----------------------------------------------------------
@@ -224,9 +248,12 @@ export type AlgorithmCategory =
   | "Stack"
   | "Queue"
   | "Graphs"
-  | "Dynamic Programming";
+  | "Dynamic Programming"
+  | "Greedy"
+  | "Strings"
+  | "Number Theory";
 
-export type VisualizationType = "array" | "tree" | "linked-list" | "stack" | "grid" | "none";
+export type VisualizationType = "array" | "tree" | "linked-list" | "stack" | "grid" | "trace-table" | "none";
 
 export interface AlgorithmComplexity {
   time: string;
@@ -266,6 +293,15 @@ export interface VisualizableAlgorithm<TInput = unknown> {
   defaultInput: string;
   /** Tags for filtering */
   tags: string[];
+  randomInput?: () => unknown;
+  implementationFile?: string;
+  lesson?: {
+    approach: string;
+    constraints: string;
+    application: string;
+    pitfall: string;
+    exampleOutput: unknown;
+  };
 }
 
 // ExecutionStore type is defined in useExecutionController.ts

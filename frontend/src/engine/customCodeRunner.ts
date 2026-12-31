@@ -353,7 +353,7 @@ export function runCustomAlgorithm(
   try {
     // Compile user code with strict sandbox parameter shadowing
     const blockedApi = (api: string) => () => {
-      throw new Error(`Security Violation: Access to '${api}' is strictly prohibited in AlgoLens playground.`);
+      throw new Error(`Security Violation: Access to '${api}' is strictly prohibited in AlgoScope playground.`);
     };
 
     const userFn = new Function(
@@ -473,69 +473,44 @@ export function runCustomAlgorithm(
 export async function runCustomAlgorithmAsync(
   userCode: string,
   initialArray: number[],
-  options: { maxSteps?: number; timeoutMs?: number } = {}
+  options: { maxSteps?: number; timeoutMs?: number; signal?: AbortSignal } = {}
 ): Promise<CustomRunResult> {
-  const { maxSteps = 600, timeoutMs = 2000 } = options;
+  const { maxSteps = 600, timeoutMs = 2000, signal } = options;
+  const failure = (error: string): CustomRunResult => ({
+    success: false,
+    error,
+    steps: [],
+    logs: [],
+    finalArray: initialArray,
+  });
+  const cancelled = "Execution was cancelled.";
+  const unavailable = "The execution worker could not start. Reload the page and try again.";
 
-  // In browser environments with Web Worker support
-  if (typeof window !== "undefined" && typeof Worker !== "undefined") {
-    return new Promise((resolve) => {
-      let worker: Worker | null = null;
-      let timer: ReturnType<typeof setTimeout> | null = null;
+  if (signal?.aborted) return failure(cancelled);
+  if (typeof window === "undefined") return runCustomAlgorithm(userCode, initialArray, maxSteps);
+  if (typeof Worker === "undefined") return failure(unavailable);
 
-      try {
-        worker = new Worker(new URL("./customCodeWorker.ts", import.meta.url), {
-          type: "module",
-        });
+  return new Promise((resolve) => {
+    let worker: Worker | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (result: CustomRunResult) => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      worker?.terminate();
+      resolve(result);
+    };
+    const abort = () => finish(failure(cancelled));
 
-        timer = setTimeout(() => {
-          if (worker) {
-            worker.terminate();
-            worker = null;
-          }
-          resolve({
-            success: false,
-            error: `Execution timed out (${timeoutMs}ms limit). Infinite loop detected and safely terminated to protect browser responsiveness.`,
-            steps: [],
-            logs: [],
-            finalArray: initialArray,
-          });
-        }, timeoutMs);
-
-        worker.onmessage = (e: MessageEvent<CustomRunResult>) => {
-          if (timer) clearTimeout(timer);
-          if (worker) {
-            worker.terminate();
-            worker = null;
-          }
-          resolve(e.data);
-        };
-
-        worker.onerror = (err: ErrorEvent) => {
-          if (timer) clearTimeout(timer);
-          if (worker) {
-            worker.terminate();
-            worker = null;
-          }
-          resolve({
-            success: false,
-            error: err.message || "An execution error occurred in worker thread.",
-            steps: [],
-            logs: [],
-            finalArray: initialArray,
-          });
-        };
-
-        worker.postMessage({ userCode, initialArray, maxSteps });
-      } catch (err) {
-        if (timer) clearTimeout(timer);
-        if (worker) worker.terminate();
-        resolve(runCustomAlgorithm(userCode, initialArray, maxSteps));
-      }
-    });
-  }
-
-  // Fallback for Node.js test environment or environments without Web Workers
-  return Promise.resolve(runCustomAlgorithm(userCode, initialArray, maxSteps));
+    try {
+      worker = new Worker(new URL("./customCodeWorker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = (event: MessageEvent<CustomRunResult>) => finish(event.data);
+      worker.onerror = (event) => finish(failure(event.message || "An execution error occurred in the worker."));
+      worker.onmessageerror = () => finish(failure("The execution worker sent an unreadable result."));
+      signal?.addEventListener("abort", abort, { once: true });
+      timer = setTimeout(() => finish(failure(`Execution timed out (${timeoutMs}ms limit).`)), timeoutMs);
+      worker.postMessage({ userCode, initialArray, maxSteps });
+    } catch {
+      finish(failure(unavailable));
+    }
+  });
 }
-

@@ -116,7 +116,7 @@ public:
   },
 
   validateInput(input: BSTSearchInput) {
-    if (input.target === undefined || input.target === null) return { valid: false, error: "Target value is required" };
+    if (!Number.isSafeInteger(input.target)) return { valid: false, error: "Target must be a safe integer." };
     return { valid: true };
   },
 

@@ -133,8 +133,7 @@ public:
         if (typeof parsed === "number") return { n: parsed };
         if (typeof parsed?.n === "number") return { n: parsed.n };
       } catch {
-        const num = parseInt(raw, 10);
-        if (!isNaN(num)) return { n: num };
+        // Validation below reports malformed input.
       }
     }
     if (typeof raw === "number") return { n: raw };
@@ -142,7 +141,7 @@ public:
   },
 
   validateInput(input: ClimbingStairsInput) {
-    if (typeof input?.n !== "number" || isNaN(input.n)) {
+    if (!Number.isInteger(input?.n)) {
       return { valid: false, error: "Input n must be an integer" };
     }
     if (input.n < 1) {

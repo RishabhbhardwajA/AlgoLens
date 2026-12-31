@@ -1,6 +1,8 @@
 import "./setupEnv.js";
 import app from "../src/app.js";
 import http from "node:http";
+import assert from "node:assert/strict";
+import { readdir } from "node:fs/promises";
 import { emailService } from "../src/services/emailService.js";
 import {
   ensureDatabaseReady,
@@ -43,6 +45,7 @@ async function runApiTests() {
     // 1. Health & Headers
     console.log("\n[Test 1] Testing Health Endpoint & OWASP Headers...");
     const healthRes = await fetch(`${baseUrl}/health`);
+    assert.match(healthRes.headers.get("x-request-id") ?? "", /^[\da-f-]{36}$/);
     if (healthRes.headers.get("x-content-type-options") !== "nosniff") {
       throw new Error("Missing X-Content-Type-Options: nosniff header!");
     }
@@ -63,6 +66,32 @@ async function runApiTests() {
       throw new Error("Missing or incomplete Content-Security-Policy header!");
     }
     console.log("✓ Security & Content-Security-Policy headers verified.");
+
+    const [live, missing, foreignWrite] = await Promise.all([
+      fetch(`${baseUrl}/live`),
+      fetch(`${baseUrl}/unknown`),
+      fetch(`${baseUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Origin: "https://unrelated.example" },
+      }),
+    ]);
+    assert.deepEqual(await live.json(), { status: "ok" });
+    assert.equal(missing.status, 404);
+    assert.equal((await missing.json()).error, "NotFound");
+    assert.equal(foreignWrite.status, 403);
+    assert.equal(foreignWrite.headers.has("access-control-allow-origin"), false);
+
+    const assets = await readdir(new URL("../../frontend/dist/assets/", import.meta.url)).catch((error) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    });
+    const workerAsset = assets.find((asset) => /^customCodeWorker-[\w-]+\.js$/.test(asset));
+    if (workerAsset) {
+      const worker = await fetch(`http://localhost:5188/assets/${workerAsset}`, { method: "HEAD" });
+      assert.equal(worker.status, 200);
+      assert.match(worker.headers.get("content-security-policy") ?? "", /connect-src 'none'/);
+      assert.match(worker.headers.get("cache-control") ?? "", /\bimmutable\b/);
+    }
 
     // 2. Data Validation (Confirm Password & Fields)
     console.log("\n[Test 2] Testing Data Validation on Invalid Register...");
@@ -88,7 +117,7 @@ async function runApiTests() {
     // 3. Valid Register -> Pending 6-Digit Email OTP + Verification -> httpOnly Cookie Session
     console.log("\n[Test 3] Testing Two-Step Signup with 6-Digit Email OTP & httpOnly Session Cookie...");
     const email = `testuser_${Date.now()}@university.edu`;
-    const regRes = await fetch(`${baseUrl}/auth/register`, {
+    const register = () => fetch(`${baseUrl}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -98,9 +127,9 @@ async function runApiTests() {
         confirmPassword: "Password123!",
       }),
     });
-    if (regRes.status !== 200) {
-      throw new Error(`Expected 200 OTP pending response, got ${regRes.status}`);
-    }
+    const registrations = await Promise.all([register(), register()]);
+    assert.deepEqual(registrations.map((res) => res.status).sort(), [200, 429]);
+    const regRes = registrations.find((res) => res.ok)!;
     const regData = await regRes.json();
     if (!regData.requiresOtp || regData.token) {
       throw new Error("Register must initiate OTP verification without issuing immediate session or token!");
@@ -467,14 +496,20 @@ async function runApiTests() {
     if ((await userRepository.findPasswordReset(resetToken)) !== null) {
       throw new Error("SECURITY VIOLATION: Raw password reset token must not match plaintext DB column!");
     }
-    const resetOkRes = await fetch(`${baseUrl}/auth/reset-password`, {
+    const resetWith = (newPassword: string) => fetch(`${baseUrl}/auth/reset-password`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: resetToken, newPassword: "NewPassword123!" }),
+      body: JSON.stringify({ token: resetToken, newPassword }),
     });
-    if (resetOkRes.status !== 200) {
-      throw new Error(`Expected 200 OK resetting password with email token, got ${resetOkRes.status}`);
-    }
+    assert.equal((await resetWith("Ab1" + "é".repeat(35))).status, 400);
+    const passwordChoices = ["NewPassword123!", "OtherPassword123!"];
+    const resetResponses = await Promise.all(passwordChoices.map(resetWith));
+    assert.deepEqual(resetResponses.map((res) => res.status).sort(), [200, 400]);
+    const winningPassword = passwordChoices[resetResponses.findIndex((res) => res.ok)];
+    const previousSession = await fetch(`${baseUrl}/auth/me`, {
+      headers: { Cookie: loginCookie },
+    });
+    assert.equal(previousSession.status, 401);
     const resetReuseRes = await fetch(`${baseUrl}/auth/reset-password`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -493,8 +528,9 @@ async function runApiTests() {
     const postResetLoginRes = await fetch(`${baseUrl}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password: "NewPassword123!" }),
+      body: JSON.stringify({ email, password: winningPassword }),
     });
+    assert.equal(postResetLoginRes.status, 200);
     const { rawCookieHeader: freshCookie } = extractCookieValue(postResetLoginRes, "algolens_session");
 
     const badProfileRes = await fetch(`${baseUrl}/auth/profile`, {
@@ -615,6 +651,14 @@ async function runApiTests() {
         !algHtml.includes('"@type":"TechArticle"')
       ) {
         throw new Error("Algorithm SSR HTML missing expected title, canonical, OG image, or JSON-LD");
+      }
+
+      const addedRes = await fetch(`${rootOrigin}/visualizer/house-robber`);
+      const addedHtml = await addedRes.text();
+      if (addedRes.status !== 200 || !addedHtml.includes("House Robber Visualizer") ||
+        !addedHtml.includes('/og-image.png') ||
+        !addedHtml.includes('<link rel="canonical" href="http://localhost:5188/visualizer/house-robber"')) {
+        throw new Error("Expanded algorithm route missing expected server-rendered metadata");
       }
 
       const loginHtml = await (await fetch(`${rootOrigin}/login`)).text();

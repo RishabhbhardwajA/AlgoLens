@@ -1,4 +1,4 @@
-import { and, desc, eq, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, lte, sql } from "drizzle-orm";
 import { getDb } from "../db/connection.js";
 import {
   users,
@@ -294,12 +294,12 @@ export const userRepository: IUserRepository = {
     return updated[0] ? mapUserRow(updated[0]) : null;
   },
 
-  async updatePassword(id: string, passwordHash: string): Promise<boolean> {
+  async updatePassword(id: string, passwordHash: string, expectedHash: string): Promise<boolean> {
     const db = await getDb();
     const rows = await db
       .update(users)
       .set({ passwordHash, updatedAt: new Date() })
-      .where(eq(users.id, id))
+      .where(and(eq(users.id, id), eq(users.passwordHash, expectedHash)))
       .returning({ id: users.id });
     return rows.length > 0;
   },
@@ -507,9 +507,24 @@ export const userRepository: IUserRepository = {
     };
   },
 
-  async markPasswordResetUsed(id: string): Promise<void> {
+  async consumePasswordReset(id: string, passwordHash: string): Promise<boolean> {
     const db = await getDb();
-    await db.update(passwordResets).set({ used: true }).where(eq(passwordResets.id, id));
+    return db.transaction(async (tx) => {
+      const [reset] = await tx
+        .update(passwordResets)
+        .set({ used: true })
+        .where(and(eq(passwordResets.id, id), eq(passwordResets.used, false), gt(passwordResets.expiresAt, new Date())))
+        .returning({ userId: passwordResets.userId });
+
+      if (!reset) return false;
+
+      await tx.update(users).set({
+        passwordHash,
+        authProvider: sql`case when ${users.googleId} is null then 'local' else 'both' end`,
+        updatedAt: new Date(),
+      }).where(eq(users.id, reset.userId));
+      return true;
+    });
   },
 
   // Email OTP Verification
@@ -530,73 +545,84 @@ export const userRepository: IUserRepository = {
     return rows[0] ? mapOtpRow(rows[0]) : null;
   },
 
-  async upsertOtpVerification(params): Promise<OtpVerificationRecord> {
+  async upsertOtpVerification(params): Promise<boolean> {
     const db = await getDb();
     const cleanEmail = params.email.trim().toLowerCase();
     const now = new Date();
-    const expiresAtDate = new Date(params.expires_at);
+    const values = {
+      pendingName: params.pending_name.trim(),
+      pendingPasswordHash: params.pending_password_hash,
+      otpHash: params.otp_hash,
+      attempts: 0,
+      expiresAt: new Date(params.expires_at),
+      lastSentAt: now,
+    };
+    const cooldownElapsed = lte(otpVerifications.lastSentAt, new Date(now.getTime() - params.cooldownMs));
+
+    if (params.previous) {
+      const rows = await db.update(otpVerifications).set(values).where(and(
+        eq(otpVerifications.id, params.previous.id),
+        eq(otpVerifications.otpHash, params.previous.otp_hash),
+        gt(otpVerifications.expiresAt, now),
+        cooldownElapsed
+      )).returning({ id: otpVerifications.id });
+      return rows.length > 0;
+    }
 
     const rows = await db
       .insert(otpVerifications)
       .values({
+        ...values,
         email: cleanEmail,
-        pendingName: params.pending_name.trim(),
-        pendingPasswordHash: params.pending_password_hash,
-        otpHash: params.otp_hash,
-        attempts: 0,
-        expiresAt: expiresAtDate,
-        lastSentAt: now,
         createdAt: now,
       })
       .onConflictDoUpdate({
         target: otpVerifications.email,
-        set: {
-          pendingName: params.pending_name.trim(),
-          pendingPasswordHash: params.pending_password_hash,
-          otpHash: params.otp_hash,
-          attempts: 0,
-          expiresAt: expiresAtDate,
-          lastSentAt: now,
-        },
+        set: values,
+        setWhere: cooldownElapsed,
       })
       .returning();
 
-    return mapOtpRow(rows[0]);
+    return rows.length > 0;
   },
 
-  async incrementOtpAttempt(id: string): Promise<number> {
+  async incrementOtpAttempt(id: string, otpHash: string): Promise<number | null> {
     const db = await getDb();
     const rows = await db
       .update(otpVerifications)
       .set({ attempts: sql`${otpVerifications.attempts} + 1` })
-      .where(eq(otpVerifications.id, id))
+      .where(and(eq(otpVerifications.id, id), eq(otpVerifications.otpHash, otpHash), gt(otpVerifications.expiresAt, new Date())))
       .returning({ attempts: otpVerifications.attempts });
-    return rows[0]?.attempts ?? 0;
+    return rows[0]?.attempts ?? null;
   },
 
-  async deleteOtpForEmail(email: string): Promise<void> {
+  async deleteOtpVerification(id: string, otpHash: string): Promise<void> {
     const db = await getDb();
-    const clean = email.trim().toLowerCase();
     await db
       .delete(otpVerifications)
-      .where(sql`lower(${otpVerifications.email}) = ${clean}`);
+      .where(and(eq(otpVerifications.id, id), eq(otpVerifications.otpHash, otpHash)));
   },
 
   async finalizeVerifiedSignup(params: {
-    email: string;
-    name: string;
-    passwordHash: string;
+    id: string;
+    otpHash: string;
+    maxAttempts: number;
   }): Promise<UserRecord | null> {
     const db = await getDb();
-    const cleanEmail = params.email.trim().toLowerCase();
     return db.transaction(async (tx) => {
-      const deletedOtp = await tx
+      const [otp] = await tx
         .delete(otpVerifications)
-        .where(sql`lower(${otpVerifications.email}) = ${cleanEmail}`)
-        .returning({ id: otpVerifications.id });
-      if (deletedOtp.length === 0) {
+        .where(and(
+          eq(otpVerifications.id, params.id),
+          eq(otpVerifications.otpHash, params.otpHash),
+          gt(otpVerifications.expiresAt, new Date()),
+          lt(otpVerifications.attempts, params.maxAttempts)
+        ))
+        .returning();
+      if (!otp) {
         return null;
       }
+      const cleanEmail = otp.email.trim().toLowerCase();
 
       const existing = await tx
         .select()
@@ -611,13 +637,13 @@ export const userRepository: IUserRepository = {
         const updated = await tx
           .update(users)
           .set({
-            name: params.name.trim() || current.name,
-            passwordHash: params.passwordHash,
+            name: otp.pendingName || current.name,
+            passwordHash: otp.pendingPasswordHash,
             isEmailVerified: true,
             authProvider: nextProvider,
             updatedAt: now,
           })
-          .where(eq(users.id, current.id))
+          .where(and(eq(users.id, current.id), isNull(users.passwordHash)))
           .returning();
         return updated[0] ? mapUserRow(updated[0]) : null;
       }
@@ -625,9 +651,9 @@ export const userRepository: IUserRepository = {
       const inserted = await tx
         .insert(users)
         .values({
-          name: params.name.trim(),
+          name: otp.pendingName,
           email: cleanEmail,
-          passwordHash: params.passwordHash,
+          passwordHash: otp.pendingPasswordHash,
           googleId: null,
           avatarUrl: "",
           isEmailVerified: true,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * AlgoLens Local Layer-7 Rate Limit & Payload Guard Benchmark
+ * AlgoScope local rate-limit and payload benchmark
  *
  * Safely tests http://localhost (refuses non-loopback hosts by design)
  * to verify:
@@ -18,7 +18,7 @@ import process from "node:process";
 function parseArgs(argv) {
   const opts = {
     url: "http://localhost:5000",
-    endpoint: "/api/health",
+    endpoint: "/api/execution/capabilities",
     normalCount: 10,
     normalDelayMs: 60,
     burst: 160,
@@ -42,18 +42,18 @@ function parseArgs(argv) {
       opts.normalDelayMs = Math.max(0, Number.parseInt(next, 10) || 60);
       i++;
     } else if ((arg === "--burst" || arg === "-n") && next) {
-      opts.burst = Math.max(1, Number.parseInt(next, 10) || 160);
+      opts.burst = Math.min(1000, Math.max(1, Number.parseInt(next, 10) || 160));
       i++;
     } else if ((arg === "--concurrency" || arg === "-c") && next) {
-      opts.concurrency = Math.max(1, Number.parseInt(next, 10) || 32);
+      opts.concurrency = Math.min(64, Math.max(1, Number.parseInt(next, 10) || 32));
       i++;
     } else if (arg === "--skip-payload-check") {
       opts.checkPayloadGuard = false;
     } else if (arg === "--help" || arg === "-h") {
-      console.log(`AlgoLens Local Load & Rate-Limit Test
+      console.log(`AlgoScope Local Load & Rate-Limit Test
 Usage: node scripts/load-test.mjs [options]
   --url, -u <origin>       Local target base URL (default: http://localhost:5000)
-  --endpoint, -e <path>    Endpoint to benchmark (default: /api/health)
+  --endpoint, -e <path>    Rate-limited endpoint (default: /api/execution/capabilities)
   --normal <count>         Spaced baseline requests (default: 10)
   --delay-ms <ms>          Delay between baseline requests (default: 60)
   --burst, -n <count>      Concurrent burst requests (default: 160)
@@ -88,14 +88,16 @@ function sleep(ms) {
 }
 
 function summarizeLatencies(latencies) {
-  if (latencies.length === 0) return { min: 0, avg: 0, p95: 0, max: 0 };
+  if (latencies.length === 0) return { min: 0, avg: 0, p50: 0, p95: 0, p99: 0, max: 0 };
   const sorted = [...latencies].sort((a, b) => a - b);
   const sum = sorted.reduce((acc, v) => acc + v, 0);
-  const p95Index = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95));
+  const percentile = (p) => Number(sorted[Math.ceil(sorted.length * p) - 1].toFixed(1));
   return {
     min: Number(sorted[0].toFixed(1)),
     avg: Number((sum / sorted.length).toFixed(1)),
-    p95: Number(sorted[p95Index].toFixed(1)),
+    p50: percentile(0.50),
+    p95: percentile(0.95),
+    p99: percentile(0.99),
     max: Number(sorted[sorted.length - 1].toFixed(1)),
   };
 }
@@ -103,7 +105,7 @@ function summarizeLatencies(latencies) {
 async function timedRequest(url, init = {}) {
   const start = performance.now();
   try {
-    const res = await fetch(url, init);
+    const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(5000), ...init });
     const bodyText = await res.text();
     const durationMs = performance.now() - start;
     return {
@@ -127,7 +129,7 @@ async function main() {
   const origin = assertLocalhostOnly(opts.url);
   const targetUrl = `${origin}${opts.endpoint}`;
 
-  console.log("=== AlgoLens Local Load & Rate-Limit Benchmark ===");
+  console.log("=== AlgoScope Local Load & Rate-Limit Benchmark ===");
   console.log(`Target       : ${targetUrl}`);
   console.log(`Baseline     : ${opts.normalCount} spaced requests (${opts.normalDelayMs}ms interval)`);
   console.log(`Burst Spike  : ${opts.burst} requests @ ${opts.concurrency} concurrent workers`);
@@ -149,9 +151,10 @@ async function main() {
   const baseStats = summarizeLatencies(baselineLatencies);
   console.log("\n[Phase 1] Normal Traffic Result:");
   console.log("  Status counts :", baselineCounts);
-  console.log(`  Latency (ms)  : min=${baseStats.min} avg=${baseStats.avg} p95=${baseStats.p95} max=${baseStats.max}`);
+  console.log("  Latency (ms)  :", baseStats);
 
   // Phase 2: Optional 10KB Auth Payload Guard Check
+  let payloadGuardPassed = true;
   if (opts.checkPayloadGuard) {
     const oversized = await timedRequest(`${origin}/api/auth/login`, {
       method: "POST",
@@ -163,6 +166,7 @@ async function main() {
     });
     console.log("\n[Phase 2] /api/auth 10KB Payload Limit Check:");
     console.log(`  >10KB payload HTTP status: ${oversized.status} (expected 413)`);
+    payloadGuardPassed = oversized.status === 413;
   }
 
   // Phase 3: Abusive Burst Spike (Layer-7 Rate-Limit Test)
@@ -196,14 +200,15 @@ async function main() {
 
   console.log("  Status counts :", burstCounts);
   console.log(`  Throughput    : ${(opts.burst / Math.max(totalSec, 0.001)).toFixed(1)} req/s (${totalSec.toFixed(2)}s)`);
-  console.log(`  Latency (ms)  : min=${burstStats.min} avg=${burstStats.avg} p95=${burstStats.p95} max=${burstStats.max}`);
+  console.log("  Latency (ms)  :", burstStats);
   if (first429Headers) {
     console.log("  First 429     :", first429Headers);
   }
 
   const passedBaseline = (baselineCounts[200] || 0) === opts.normalCount;
   const blockedCount = burstCounts[429] || 0;
-  if (!passedBaseline || blockedCount === 0) {
+  const burstPassed = (burstCounts[200] || 0) + blockedCount === opts.burst && blockedCount > 0;
+  if (!passedBaseline || !burstPassed || !payloadGuardPassed) {
     console.error(
       `\nFAIL: Baseline 200s=${baselineCounts[200] || 0}/${opts.normalCount}, Burst 429s=${blockedCount}`
     );

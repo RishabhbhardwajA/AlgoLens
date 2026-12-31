@@ -76,8 +76,8 @@ public:
   defaultInput: "5",
 
   parseInput(raw: unknown): FactorialInput {
-    const n = typeof raw === "string" ? parseInt(raw.trim(), 10) : Number(raw);
-    return n;
+    if (typeof raw === "number") return raw;
+    return typeof raw === "string" && /^[+-]?\d+$/.test(raw.trim()) ? Number(raw) : NaN;
   },
 
   validateInput(input: FactorialInput) {

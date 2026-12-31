@@ -8,7 +8,7 @@ metadata:
     app.kubernetes.io/component: web-api
 spec:
   # =========================================================================
-  # SCALING: AlgoLens uses PostgreSQL (RDS / Neon) — stateless API pods.
+  # SCALING: AlgoScope uses PostgreSQL (RDS / Neon) — stateless API pods.
   # You can safely scale replicas horizontally once DATABASE_URL points to
   # an external Postgres instance. Start with 2 replicas for HA; use HPA for
   # auto-scaling (see hpa.yaml).
@@ -28,6 +28,7 @@ spec:
         app.kubernetes.io/name: algolens
         app.kubernetes.io/component: web-api
     spec:
+      automountServiceAccountToken: false
       # Pod-level security context enforcing non-root execution and default seccomp profile
       securityContext:
         runAsNonRoot: true
@@ -114,6 +115,24 @@ spec:
                   name: algolens-secrets
                   key: SMTP_HOST
                   optional: true
+            - name: EMAIL_FROM
+              valueFrom:
+                secretKeyRef:
+                  name: algolens-secrets
+                  key: EMAIL_FROM
+                  optional: true
+            - name: BREVO_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: algolens-secrets
+                  key: BREVO_API_KEY
+                  optional: true
+            - name: RESEND_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: algolens-secrets
+                  key: RESEND_API_KEY
+                  optional: true
             - name: SMTP_USER
               valueFrom:
                 secretKeyRef:
@@ -148,7 +167,7 @@ spec:
           # Liveness Probe: restarts pod if deadlocked or unresponsive
           livenessProbe:
             httpGet:
-              path: /api/health
+              path: /api/live
               port: http
             initialDelaySeconds: 5
             periodSeconds: 15

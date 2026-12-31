@@ -5,6 +5,16 @@ import {
   type ExecutionStep,
 } from "@/engine/executionTypes";
 import { resetStepCounter, step, frame } from "@/engine/stepBuilder";
+import { isFiniteTraceArray } from "../numericInput";
+
+interface CycleInput {
+  values: number[];
+  cyclePos: number | null;
+}
+
+function tailTarget(input: CycleInput): string | null {
+  return input.cyclePos === null ? null : String(input.cyclePos + 1);
+}
 
 const CYCLE_SOURCE = {
   typescript: [
@@ -85,64 +95,62 @@ const CYCLE_SOURCE = {
   ].join("\n"),
 };
 
-export const detectCycle: VisualizableAlgorithm<number[]> = {
+export const detectCycle: VisualizableAlgorithm<CycleInput> = {
   id: "detect-cycle",
   name: "Linked List Cycle (Floyd's)",
   category: "Linked List",
   difficulty: "Easy",
   description:
-    "Detect whether a linked list contains a cycle using Floyd's Tortoise and Hare (Slow & Fast pointer) algorithm in O(n) time and O(1) space.",
+    "Detect cycles with Floyd’s algorithm. Use values and a zero-based cyclePos to connect the tail, or set cyclePos to null for a linear list.",
   sourceCode: CYCLE_SOURCE,
   language: "typescript",
 
-  parseInput(raw: unknown): number[] {
-    if (Array.isArray(raw)) return raw.map(Number);
-    return [3, 2, 0, -4];
+  parseInput(raw: unknown): CycleInput {
+    const input = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (Array.isArray(input)) return { values: input, cyclePos: input.length >= 2 ? 1 : null };
+    return input as CycleInput;
   },
 
-  validateInput(input: number[]): { valid: boolean; error?: string } {
-    if (!Array.isArray(input) || input.length < 2) {
-      return { valid: false, error: "Please enter at least 2 numbers." };
+  validateInput(input: CycleInput): { valid: boolean; error?: string } {
+    if (!isFiniteTraceArray(input?.values)) {
+      return { valid: false, error: "Enter up to 100 finite list values." };
+    }
+    if (input.cyclePos !== null &&
+        (!Number.isInteger(input.cyclePos) || input.cyclePos < 0 || input.cyclePos >= input.values.length)) {
+      return { valid: false, error: "cyclePos must be null or a valid zero-based index." };
     }
     return { valid: true };
   },
 
-  initialVisualizationState(input: number[]): VisualizationState {
-    const nodes: LinkedListNodeState[] = input.map((val, idx) => ({
+  initialVisualizationState(input: CycleInput): VisualizationState {
+    const cycleTargetId = tailTarget(input);
+    const nodes: LinkedListNodeState[] = input.values.map((val, idx) => ({
       id: String(idx + 1),
       value: val,
       state: "default",
       pointers: idx === 0 ? ["head", "slow", "fast"] : [],
-      nextId: idx < input.length - 1 ? String(idx + 2) : "2",
+      nextId: idx < input.values.length - 1 ? String(idx + 2) : cycleTargetId,
       isHead: idx === 0,
     }));
 
     return {
       type: "linked-list",
       nodes,
-      cycleTargetId: "2",
-      pointers: { slow: "1", fast: "1" },
+      cycleTargetId,
+      pointers: { slow: nodes[0]?.id ?? null, fast: nodes[0]?.id ?? null },
     };
   },
 
-  execute(input: number[]): ExecutionStep[] {
+  execute(input: CycleInput): ExecutionStep[] {
     resetStepCounter();
     const steps: ExecutionStep[] = [];
-    const n = input.length;
+    const nodeIds = input.values.map((_, idx) => String(idx + 1));
+    const cycleEntryId = tailTarget(input);
+    const nextMap = new Map(nodeIds.map((id, idx) => [id, nodeIds[idx + 1] ?? cycleEntryId]));
+    const next = (id: string | null) => id === null ? null : (nextMap.get(id) ?? null);
 
-    const nodeIds = input.map((_, idx) => String(idx + 1));
-    // Simulate circular connection from last node back to node 2
-    const cycleEntryIndex = 1; // index 1 is Node 2
-    const cycleEntryId = nodeIds[cycleEntryIndex];
-
-    const nextMap: Record<string, string> = {};
-    for (let i = 0; i < n - 1; i++) {
-      nextMap[nodeIds[i]] = nodeIds[i + 1];
-    }
-    nextMap[nodeIds[n - 1]] = cycleEntryId; // tail links to node 2
-
-    function capture(slowId: string, fastId: string): VisualizationState {
-      const nodes: LinkedListNodeState[] = input.map((val, idx) => {
+    function capture(slowId: string | null, fastId: string | null): VisualizationState {
+      const nodes: LinkedListNodeState[] = input.values.map((val, idx) => {
         const id = nodeIds[idx];
         const ptrs: string[] = [];
         if (slowId === id) ptrs.push("slow");
@@ -158,7 +166,7 @@ export const detectCycle: VisualizableAlgorithm<number[]> = {
           value: val,
           state,
           pointers: ptrs,
-          nextId: nextMap[id],
+          nextId: next(id),
           isHead: id === "1",
         };
       });
@@ -171,8 +179,8 @@ export const detectCycle: VisualizableAlgorithm<number[]> = {
       };
     }
 
-    let slow = nodeIds[0];
-    let fast = nodeIds[0];
+    let slow: string | null = nodeIds[0] ?? null;
+    let fast: string | null = slow;
 
     // Initialization step
     steps.push(
@@ -187,12 +195,12 @@ export const detectCycle: VisualizableAlgorithm<number[]> = {
         .callStack([frame("f0", "hasCycle", { head: slow }, { slow, fast }, 4)])
         .variables({ slow, fast })
         .viz(capture(slow, fast))
-        .explain("Initialized Floyd's algorithm: slow and fast both point to head (Node 1).")
+        .explain(slow ? "Both pointers start at the head." : "The list has no head.")
         .build()
     );
 
     let round = 0;
-    while (round < 15) {
+    while (fast !== null && next(fast) !== null) {
       round++;
 
       // Condition check
@@ -217,7 +225,7 @@ export const detectCycle: VisualizableAlgorithm<number[]> = {
 
       // Move slow 1 step
       const oldSlow = slow;
-      slow = nextMap[slow];
+      slow = next(slow);
       steps.push(
         step()
           .line(8)
@@ -225,8 +233,8 @@ export const detectCycle: VisualizableAlgorithm<number[]> = {
           .event({
             type: "POINTER_MOVE",
             pointer: "slow",
-            from: parseInt(oldSlow, 10),
-            to: parseInt(slow, 10),
+            from: oldSlow === null ? -1 : Number(oldSlow),
+            to: slow === null ? -1 : Number(slow),
             line: 8,
           })
           .callStack([frame("f0", "hasCycle", {}, { slow, fast, round }, 8)])
@@ -238,8 +246,8 @@ export const detectCycle: VisualizableAlgorithm<number[]> = {
 
       // Move fast 2 steps
       const oldFast = fast;
-      const step1 = nextMap[fast];
-      fast = nextMap[step1];
+      const step1 = next(fast);
+      fast = next(step1);
 
       steps.push(
         step()
@@ -249,7 +257,7 @@ export const detectCycle: VisualizableAlgorithm<number[]> = {
             type: "POINTER_MOVE",
             pointer: "fast",
             from: parseInt(oldFast, 10),
-            to: parseInt(fast, 10),
+            to: fast === null ? -1 : Number(fast),
             line: 9,
           })
           .callStack([frame("f0", "hasCycle", {}, { slow, fast, round }, 9)])
@@ -260,7 +268,7 @@ export const detectCycle: VisualizableAlgorithm<number[]> = {
       );
 
       // Compare slow === fast
-      const isCollision = slow === fast;
+      const isCollision = slow !== null && slow === fast;
       steps.push(
         step()
           .line(11)
@@ -302,10 +310,21 @@ export const detectCycle: VisualizableAlgorithm<number[]> = {
             .explain(`Cycle confirmed! Fast caught up to slow at Node ${slow}. Return true.`)
             .build()
         );
-        break;
+        return steps;
       }
     }
 
+    steps.push(
+      step()
+        .line(16)
+        .fn("hasCycle")
+        .event({ type: "RETURN", functionName: "hasCycle", value: false, line: 16 })
+        .variables({ slow, fast, result: false })
+        .viz(capture(slow, fast))
+        .explain("The fast pointer reached the end of the list. No cycle exists.")
+        .returns(false)
+        .build()
+    );
     return steps;
   },
 

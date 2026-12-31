@@ -1,5 +1,5 @@
 /**
- * AlgoLens — Shared Multi-Language Execution & Tracing Contracts
+ * AlgoScope — Shared Multi-Language Execution & Tracing Contracts
  * ============================================================================
  * Defines strict, language-agnostic data contracts for asynchronous code execution
  * (Run mode) and deterministic debugger event capture (Trace mode).
@@ -106,6 +106,7 @@ export interface ExecutionResult {
 }
 
 export interface TraceRequest {
+  signal?: AbortSignal;
   language: string;
   sourceCode: string;
   stdin?: string;

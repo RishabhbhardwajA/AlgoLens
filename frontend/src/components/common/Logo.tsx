@@ -19,7 +19,7 @@ const SIZE_CONFIG = {
 } as const;
 
 /**
- * Reusable AlgoLens "Algorithm Focus" circular emblem and wordmark component.
+ * Reusable AlgoScope "Algorithm Focus" circular emblem and wordmark component.
  * Uses flat 2D natural ocean/teal/amber/violet geometry that stays crisp at 16px+
  * and contrasts cleanly across both light frosted-glass headers and dark cards.
  */
@@ -60,7 +60,7 @@ export function Logo({
         aria-labelledby={titleId}
         className="shrink-0"
       >
-        <title id={titleId}>AlgoLens — Algorithm Focus Emblem</title>
+        <title id={titleId}>AlgoScope — Algorithm Focus Emblem</title>
         <defs>
           <clipPath id={clipId}>
             <circle cx="64" cy="64" r="53" />
@@ -176,7 +176,7 @@ export function Logo({
           >
             Algo
             <span className="bg-gradient-to-r from-[#F6AE44] to-[#E27C22] bg-clip-text text-transparent">
-              Lens
+              Scope
             </span>
           </span>
           {showSubtitle && (
@@ -199,8 +199,8 @@ export function Logo({
     return (
       <Link
         to="/"
-        aria-label="AlgoLens Home — Interactive DSA Platform"
-        title="AlgoLens — Interactive DSA Platform"
+        aria-label="AlgoScope Home — Interactive DSA Platform"
+        title="AlgoScope — Interactive DSA Platform"
         className="inline-flex items-center group cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
       >
         {lockup}

@@ -9,9 +9,11 @@ import com.sun.jdi.request.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * AlgoLens Java Debugger Tracer
+ * AlgoScope Java Debugger Tracer
  * ============================================================================
  * Uses the standard Java Debug Interface (JDI / jdk.jdi) to launch and trace
  * target Java programs step-by-step. Records executed source lines, stack frames,
@@ -29,6 +31,7 @@ public class JavaTracer {
         String classPath = ".";
         String mainClass = "Solution";
         int maxSteps = DEFAULT_MAX_STEPS;
+        int timeoutMs = 10_000;
 
         for (int i = 0; i < args.length; i++) {
             if ("-cp".equals(args[i]) && i + 1 < args.length) {
@@ -39,6 +42,8 @@ public class JavaTracer {
                 try {
                     maxSteps = Integer.parseInt(args[++i]);
                 } catch (NumberFormatException ignored) {}
+            } else if ("-timeoutMs".equals(args[i]) && i + 1 < args.length) {
+                timeoutMs = Integer.parseInt(args[++i]);
             }
         }
 
@@ -46,7 +51,7 @@ public class JavaTracer {
         maxSteps = Math.min(Math.max(1, maxSteps), HARD_MAX_STEPS);
 
         JavaTracer tracer = new JavaTracer(classPath, mainClass, maxSteps);
-        tracer.run();
+        tracer.run(Math.min(Math.max(1, timeoutMs), 15_000));
     }
 
     private final String classPath;
@@ -381,11 +386,18 @@ public class JavaTracer {
         }
     }
 
-    public void run() {
-        VirtualMachine vm = null;
+    public void run(int timeoutMs) {
+        Process process = null;
+        AtomicBoolean timedOut = new AtomicBoolean();
+        ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor();
         try {
-            vm = launchTargetVmWithLoopbackHandshake();
-            Process process = vm.process();
+            VirtualMachine vm = launchTargetVmWithLoopbackHandshake();
+            Process target = vm.process();
+            process = target;
+            ScheduledFuture<?> deadline = watchdog.schedule(() -> {
+                timedOut.set(true);
+                destroyProcessTreeQuietly(target);
+            }, timeoutMs, TimeUnit.MILLISECONDS);
 
             // Asynchronously capture child process stdout and stderr
             Thread stdoutReader = startStreamReader(process.getInputStream(), targetStdout);
@@ -447,24 +459,20 @@ public class JavaTracer {
                 }
             }
 
-            try {
-                if (vm != null) vm.exit(0);
-            } catch (Exception ignored) {}
-
-            try {
-                if (process.isAlive()) {
-                    process.destroyForcibly();
-                }
-            } catch (Exception ignored) {}
+            deadline.cancel(false);
+            destroyProcessTreeQuietly(target);
 
             stdoutReader.join(1000);
             stderrReader.join(1000);
 
-            emitResult();
         } catch (Exception e) {
             this.executionError = e.getMessage() != null ? e.getMessage() : e.toString();
-            emitResult();
+        } finally {
+            watchdog.shutdownNow();
+            if (process != null) destroyProcessTreeQuietly(process);
+            if (timedOut.get()) this.executionError = "Execution timed out after " + timeoutMs + "ms.";
         }
+        emitResult();
     }
 
     private void registerStepping(EventRequestManager erm, ThreadReference thread) {
@@ -741,7 +749,7 @@ public class JavaTracer {
                             int toAppend = Math.min(n, MAX_OUTPUT_BYTES - target.length());
                             target.append(buf, 0, toAppend);
                             if (target.length() >= MAX_OUTPUT_BYTES) {
-                                target.append("\n[AlgoLens Tracer: Output truncated at 64KB limit]\n");
+                                target.append("\n[AlgoScope Tracer: Output truncated at 64KB limit]\n");
                             }
                         }
                     }

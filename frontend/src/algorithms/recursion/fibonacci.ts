@@ -62,12 +62,12 @@ public:
   defaultInput: "6",
 
   parseInput(raw: unknown): FibInput {
-    if (typeof raw === "string") return parseInt(raw.trim(), 10);
-    return raw as number;
+    if (typeof raw === "number") return raw;
+    return typeof raw === "string" && /^[+-]?\d+$/.test(raw.trim()) ? Number(raw) : NaN;
   },
 
   validateInput(input: FibInput) {
-    if (isNaN(input) || input < 0) return { valid: false, error: "n must be a non-negative integer" };
+    if (!Number.isInteger(input) || input < 0) return { valid: false, error: "n must be a non-negative integer" };
     if (input > 10) return { valid: false, error: "n must be ≤ 10 (to keep the visualization manageable)" };
     return { valid: true };
   },

@@ -1,3 +1,4 @@
+import { isAscending, isFiniteTraceArray } from "../numericInput";
 import { resetStepCounter, step, frame } from "@/engine/stepBuilder";
 import type {
   VisualizableAlgorithm,
@@ -143,7 +144,12 @@ public:
   },
 
   validateInput(input: SquaresInput) {
-    if (!Array.isArray(input)) return { valid: false, error: "Input must be an array" };
+    if (!isFiniteTraceArray(input) || !isAscending(input)) {
+      return { valid: false, error: "Enter up to 100 finite numbers sorted in ascending order." };
+    }
+    if (input.some((value) => Math.abs(value) > Math.sqrt(Number.MAX_SAFE_INTEGER))) {
+      return { valid: false, error: "Each square must fit within JavaScript's safe numeric range." };
+    }
     return { valid: true };
   },
 

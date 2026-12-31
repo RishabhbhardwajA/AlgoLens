@@ -53,7 +53,7 @@ export class Judge0Provider implements ExecutionProvider {
     return headers;
   }
 
-  public async submit(req: RunRequest): Promise<string> {
+  public async submit(req: RunRequest, signal?: AbortSignal): Promise<string> {
     const langConfig = resolveLanguage(req.language);
     if (!langConfig) {
       throw new Error(`Unsupported language: '${req.language}'. Allowed: java, python, cpp, javascript.`);
@@ -61,6 +61,10 @@ export class Judge0Provider implements ExecutionProvider {
 
     const payload = {
       language_id: langConfig.judge0Id,
+      enable_network: false,
+      max_processes_and_or_threads: 32,
+      max_file_size: 1024,
+      wall_time_limit: 10,
       source_code: Buffer.from(req.sourceCode || "").toString("base64"),
       stdin: req.stdin ? Buffer.from(req.stdin).toString("base64") : "",
       cpu_time_limit: Math.min(Math.max(req.cpuTimeLimit || 5, 1), 10),
@@ -72,12 +76,12 @@ export class Judge0Provider implements ExecutionProvider {
       method: "POST",
       headers: this.getHeaders(),
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.any([AbortSignal.timeout(15000), ...(signal ? [signal] : [])]),
+      redirect: "error",
     });
 
     if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`Judge0 submission failed (${response.status} ${response.statusText}): ${errText}`);
+      throw new Error(`Judge0 submission failed (${response.status})`);
     }
 
     const data = (await response.json()) as { token: string };
@@ -88,7 +92,7 @@ export class Judge0Provider implements ExecutionProvider {
     return data.token;
   }
 
-  public async getSubmission(token: string): Promise<ExecutionResult> {
+  public async getSubmission(token: string, signal?: AbortSignal): Promise<ExecutionResult> {
     const pollUrl = `${this.config.apiUrl}/submissions/${encodeURIComponent(token)}?base64_encoded=true`;
     const startTime = Date.now();
 
@@ -96,12 +100,12 @@ export class Judge0Provider implements ExecutionProvider {
       const response = await fetch(pollUrl, {
         method: "GET",
         headers: this.getHeaders(),
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.any([AbortSignal.timeout(8000), ...(signal ? [signal] : [])]),
+        redirect: "error",
       });
 
       if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(`Judge0 poll failed (${response.status}): ${errText}`);
+        throw new Error(`Judge0 poll failed (${response.status})`);
       }
 
       const resData = (await response.json()) as {

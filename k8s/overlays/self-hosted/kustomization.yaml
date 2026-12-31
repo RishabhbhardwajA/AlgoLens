@@ -5,15 +5,8 @@ kind: Kustomization
 namespace: algolens
 
 resources:
-  - ../../base/namespace.yaml
-  - ../../base/configmap.yaml
-  - ../../base/deployment.yaml
-  - ../../base/service.yaml
-  - ../../base/worker-deployment.yaml
-  - ../../base/worker-service.yaml
-  - ../../base/networkpolicy.yaml
-  - ../../base/hpa.yaml
-  - ../../base/ingress-self-hosted.yaml
+  - ../../base
+  - ingress.yaml
 
 # Override ConfigMap values for self-hosted environment
 configMapGenerator:

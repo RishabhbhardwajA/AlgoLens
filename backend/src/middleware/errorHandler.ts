@@ -87,14 +87,24 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
     });
   }
 
-  console.error("[ServerError Unhandled]:", err);
-
-  const status = typeof err.status === "number" ? err.status : 500;
+  const status = Number.isInteger(err.status) && err.status >= 400 && err.status <= 599 ? err.status : 500;
   const isProd = process.env.NODE_ENV === "production";
 
+  if (isProd) {
+    console.error(JSON.stringify({
+      event: "http_unhandled_error",
+      requestId: res.getHeader("X-Request-ID"),
+      status,
+    }));
+    return res.status(status).json({
+      error: status >= 500 ? "InternalServerError" : "InvalidRequest",
+      message: status >= 500 ? "An unexpected error occurred. Please try again later." : "The request could not be processed.",
+    });
+  }
+  console.error("[ServerError Unhandled]:", err);
   return res.status(status).json({
     error: err.name || "InternalServerError",
-    message: isProd && status === 500 ? "An unexpected error occurred. Please try again later." : err.message,
-    ...(isProd ? {} : { stack: err.stack }),
+    message: err.message,
+    stack: err.stack,
   });
 }

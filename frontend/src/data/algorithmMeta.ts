@@ -1,4 +1,5 @@
 import type { AlgorithmCategory, Difficulty } from "@/engine/executionTypes";
+import { EXPANDED_META } from "./expandedCatalog";
 
 export interface AlgorithmMeta {
   id: string;
@@ -10,9 +11,12 @@ export interface AlgorithmMeta {
   spaceComplexity: string;
   tags: string[];
   implemented: boolean;
+  ogImage?: string;
+  subcategory?: string;
 }
 
 export const ALGORITHM_META: AlgorithmMeta[] = [
+  ...EXPANDED_META,
   // Arrays
   {
     id: "linear-search",
@@ -285,4 +289,7 @@ export const CATEGORIES: AlgorithmCategory[] = [
   "Linked List",
   "Graphs",
   "Dynamic Programming",
+  "Greedy",
+  "Strings",
+  "Number Theory",
 ];

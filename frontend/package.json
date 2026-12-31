@@ -1,13 +1,15 @@
 {
-  "name": "algolens-frontend",
+  "name": "algoscope-frontend",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "test:browser": "tsx --tsconfig tsconfig.json --test tests/browserSmoke.test.ts",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "tsx --tsconfig tsconfig.json tests/executionEngine.test.ts && tsx --tsconfig tsconfig.json tests/algorithms.test.ts && tsx --tsconfig tsconfig.json tests/predictionsAndBugs.test.ts && tsx --tsconfig tsconfig.json tests/sourceLineSync.test.ts"
+    "test": "tsx --tsconfig tsconfig.json tests/executionEngine.test.ts && tsx --tsconfig tsconfig.json tests/algorithms.test.ts && tsx --tsconfig tsconfig.json tests/predictionsAndBugs.test.ts && tsx --tsconfig tsconfig.json tests/sourceLineSync.test.ts && tsx --tsconfig tsconfig.json --test tests/catalogCorrectness.test.ts tests/expandedAlgorithms.test.ts",
+    "test:expansion": "tsx --tsconfig tsconfig.json --test --test-reporter=spec tests/expandedAlgorithms.test.ts"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
@@ -24,6 +26,7 @@
     "clsx": "^2.1.1",
     "framer-motion": "^13.4.0",
     "lucide-react": "^1.47.0",
+    "monaco-editor": "0.58.0",
     "react-router-dom": "^7.18.4",
     "reactflow": "^11.11.4",
     "tailwind-merge": "^3.7.0",
@@ -35,6 +38,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
     "autoprefixer": "^10.6.1",
+    "playwright-core": "^1.66.0",
     "postcss": "^8.5.28",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",

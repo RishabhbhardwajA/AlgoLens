@@ -1,5 +1,5 @@
 # =========================================================================
-# AlgoLens — Production Multi-Stage Dockerfile
+# AlgoScope — Production Multi-Stage Dockerfile
 # =========================================================================
 # Multi-stage build providing minimal image size, zero devDependencies in runtime,
 # automated test gating during build, non-root execution, and graceful signal handling.
@@ -27,15 +27,8 @@ COPY frontend/ frontend/
 COPY backend/ backend/
 COPY tsconfig.json tsconfig.node.json ./
 
-# Pre-compile JavaTracer bytecode so test suite can verify debugger execution
-RUN mkdir -p backend/dist/tracer/java && \
-    javac --add-modules jdk.jdi -d backend/dist/tracer/java backend/src/tracer/java/com/algolens/tracer/JavaTracer.java
-
-# Test Gate: Enforce that all backend and frontend unit/regression tests pass
-RUN npm test
-
-# Build production bundles: Frontend (Vite) -> frontend/dist, Backend (tsc) -> backend/dist
-RUN npm run build
+# Build once, then run the regression gate against the generated assets and tracer.
+RUN npm run build && npm test
 
 # -------------------------------------------------------------------------
 # Stage 2: Production Dependencies Only
@@ -94,6 +87,6 @@ EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget -qO- http://localhost:5000/api/health || exit 1
 
-# Forward shutdown signals (SIGTERM) gracefully to Express and SQLite WAL checkpoint
+# Forward shutdown signals to Express so it can close its PostgreSQL pool.
 ENTRYPOINT ["dumb-init", "--"]
 CMD ["node", "backend/dist/server.js"]

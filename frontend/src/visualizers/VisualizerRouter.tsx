@@ -4,6 +4,7 @@ import { ArrayVisualizer } from "@/visualizers/ArrayVisualizer/ArrayVisualizer";
 import { TreeVisualizer } from "@/visualizers/TreeVisualizer/TreeVisualizer";
 import { GridVisualizer } from "@/visualizers/GridVisualizer/GridVisualizer";
 import { LinkedListVisualizer } from "@/visualizers/LinkedListVisualizer/LinkedListVisualizer";
+import { TraceTableVisualizer } from "@/visualizers/TraceTableVisualizer";
 
 interface VisualizerErrorBoundaryProps {
   resetKey: string;
@@ -63,6 +64,9 @@ export function VisualizerRouter() {
 
   let content: ReactNode;
   switch (algorithm.visualizationType) {
+    case "trace-table":
+      content = <TraceTableVisualizer key={algorithm.id} />;
+      break;
     case "array":
       content = <ArrayVisualizer />;
       break;

@@ -5,7 +5,7 @@
 #   1. AWS Load Balancer Controller installed on EKS:
 #      https://docs.aws.amazon.com/eks/latest/userguide/aws-load-balancer-controller.html
 #   2. ACM certificate ARN for your domain (replace <ACM_CERT_ARN> below)
-#   3. Replace <YOUR_DOMAIN> with your actual domain (e.g. algolens.dev)
+#   3. Replace <YOUR_DOMAIN> with your actual domain (e.g. app.example.test)
 #
 # Install AWS LB Controller:
 #   helm repo add eks https://aws.github.io/eks-charts
@@ -44,7 +44,7 @@ metadata:
       routing.http2.enabled=true
 spec:
   rules:
-    - host: <YOUR_DOMAIN>    # e.g. algolens.dev
+    - host: <YOUR_DOMAIN>    # e.g. app.example.test
       http:
         paths:
           - path: /
