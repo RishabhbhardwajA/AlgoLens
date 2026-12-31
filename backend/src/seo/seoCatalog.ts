@@ -1,3 +1,5 @@
+import expanded from "./expandedAlgorithms.json" with { type: "json" };
+
 export interface SeoAlgorithmEntry {
   id: string;
   name: string;
@@ -8,6 +10,7 @@ export interface SeoAlgorithmEntry {
   spaceComplexity: string;
   tags: string[];
   lastModified: string;
+  ogImage?: string;
 }
 
 export interface StaticPublicRouteSeo {
@@ -275,12 +278,18 @@ export const PUBLIC_ALGORITHMS: SeoAlgorithmEntry[] = [
     tags: ["dynamic-programming", "memoization", "recursion", "tabulation"],
     lastModified: SITE_LAST_MODIFIED,
   },
+  ...expanded.map((entry): SeoAlgorithmEntry => ({
+    ...entry,
+    difficulty: entry.difficulty as SeoAlgorithmEntry["difficulty"],
+    lastModified: "2026-12-16",
+    ogImage: "/og-image.png",
+  })),
 ];
 
 export const STATIC_PUBLIC_ROUTES: StaticPublicRouteSeo[] = [
   {
     path: "/",
-    title: "AlgoLens — Interactive DSA Visualizer & Step-by-Step Debugger",
+    title: "AlgoScope — Interactive DSA Visualizer & Step-by-Step Debugger",
     description:
       "See algorithms think in real-time. Step through Data Structures and Algorithms with live memory visualization, an in-browser JavaScript code sandbox, Big-O comparison races, and Socratic AI tutoring.",
     keywords: [
@@ -291,14 +300,14 @@ export const STATIC_PUBLIC_ROUTES: StaticPublicRouteSeo[] = [
       "JavaScript code sandbox",
       "binary search visualizer",
       "tree traversal animation",
-      "AlgoLens",
+      "AlgoScope",
     ],
     ogImage: "/og-image.png",
     lastModified: SITE_LAST_MODIFIED,
   },
   {
     path: "/explore",
-    title: "Algorithm Explorer — 23 Interactive DSA Visualizers | AlgoLens",
+    title: `Algorithm Explorer — ${PUBLIC_ALGORITHMS.length} Interactive DSA Visualizers | AlgoScope`,
     description:
       "Browse interactive visualizers across Arrays, Two Pointers, Sorting, Binary Trees, Recursion, Linked Lists, Graphs, and Dynamic Programming with Big-O complexity guides.",
     keywords: [
@@ -314,7 +323,7 @@ export const STATIC_PUBLIC_ROUTES: StaticPublicRouteSeo[] = [
   },
   {
     path: "/playground",
-    title: "JavaScript Code Sandbox & Visualizer | AlgoLens",
+    title: "JavaScript Code Sandbox & Visualizer | AlgoScope",
     description:
       "Write, run, and step-trace custom JavaScript algorithms locally inside your browser Web Worker with array pointer visualization. Multi-language server sandboxes are coming soon.",
     keywords: [
@@ -328,7 +337,7 @@ export const STATIC_PUBLIC_ROUTES: StaticPublicRouteSeo[] = [
   },
   {
     path: "/race",
-    title: "Algorithm Big-O Race — Side-by-Side Complexity Comparison | AlgoLens",
+    title: "Algorithm Big-O Race — Side-by-Side Complexity Comparison | AlgoScope",
     description:
       "Race sorting and searching algorithms simultaneously on identical inputs to observe real step counts, comparisons, swaps, and asymptotic Big-O performance.",
     keywords: [
@@ -342,7 +351,7 @@ export const STATIC_PUBLIC_ROUTES: StaticPublicRouteSeo[] = [
   },
   {
     path: "/builder",
-    title: "Interactive Graph Builder — BFS, DFS & Dijkstra Visualizer | AlgoLens",
+    title: "Interactive Graph Builder — BFS, DFS & Dijkstra Visualizer | AlgoScope",
     description:
       "Build custom directed and weighted graphs interactively and step through BFS, DFS, and Dijkstra shortest-path algorithms with distance tables.",
     keywords: [

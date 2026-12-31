@@ -1,0 +1,50 @@
+{
+  "uid": "algoscope-workers",
+  "title": "AlgoScope · Execution workers",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Live dispatchers",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "algoscope-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "algoscope_workers"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Running executions",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "algoscope-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "algoscope_jobs{status=\"RUNNING\"}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      }
+    }
+  ]
+}

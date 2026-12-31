@@ -13,7 +13,7 @@
 #   kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
 #   Then apply the ClusterIssuer below.
 #
-# Replace <YOUR_DOMAIN> with your actual domain (e.g. algolens.dev)
+# Replace <YOUR_DOMAIN> with your actual domain (e.g. app.example.test)
 # Your domain's A record must point to your server's public IP.
 # =========================================================================
 apiVersion: networking.k8s.io/v1
@@ -47,10 +47,10 @@ spec:
   ingressClassName: nginx    # or "traefik" for k3s default
   tls:
     - hosts:
-        - <YOUR_DOMAIN>      # e.g. algolens.dev
+        - <YOUR_DOMAIN>      # e.g. app.example.test
       secretName: algolens-tls-cert   # cert-manager auto-fills this
   rules:
-    - host: <YOUR_DOMAIN>    # e.g. algolens.dev
+    - host: <YOUR_DOMAIN>    # e.g. app.example.test
       http:
         paths:
           - path: /

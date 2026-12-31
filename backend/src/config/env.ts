@@ -23,7 +23,9 @@ for (const envPath of envCandidates) {
 }
 
 const INSECURE_EXAMPLE_SECRETS = new Set([
+  "your_development_secret_here_replace_for_production",
   "algolens-super-secret-jwt-key-2026",
+  "algolens_dev_secret_only_for_local_development_do_not_use_in_prod",
   "algolens_production_super_secret_jwt_key_replace_me_in_prod_2026",
   "secret",
   "jwt_secret",
@@ -52,7 +54,7 @@ export interface AppConfig {
   ENABLE_WANDBOX_FALLBACK: boolean;
   ENABLE_JAVA_TRACING: boolean;
   JAVA_TRACE_WORKER_URL?: string;
-  EXECUTION_ROLE: "api" | "worker";
+  EXECUTION_ROLE: "api" | "worker" | "dispatcher";
   GEMINI_API_KEY?: string;
   GEMINI_MODEL: string;
   GEMINI_ENABLED: boolean;
@@ -81,7 +83,7 @@ export function validateEnvironment(env: NodeJS.ProcessEnv = process.env): AppCo
   const isProduction = nodeEnv === "production";
   const port = parseInt(env.PORT || "5000", 10);
   const rawSecret = env.JWT_SECRET?.trim();
-  const executionRole: "api" | "worker" = env.EXECUTION_ROLE === "worker" ? "worker" : "api";
+  const executionRole = env.EXECUTION_ROLE === "worker" || env.EXECUTION_ROLE === "dispatcher" ? env.EXECUTION_ROLE : "api";
   const clientUrl = env.CLIENT_URL || "http://localhost:5173";
   const publicAppUrl = (env.PUBLIC_APP_URL?.trim() || clientUrl).replace(/\/+$/, "");
   const databaseUrl = executionRole !== "worker" ? env.DATABASE_URL?.trim() : undefined;
@@ -100,7 +102,7 @@ export function validateEnvironment(env: NodeJS.ProcessEnv = process.env): AppCo
 
   if (isProduction) {
     // Only API role requires JWT secrets; worker runs with zero application secrets
-    if (executionRole !== "worker") {
+    if (executionRole === "api") {
       if (!rawSecret) {
         throw new Error(
           "FATAL SECURITY CONFIG ERROR: JWT_SECRET environment variable is missing in production mode. " +
@@ -135,9 +137,9 @@ export function validateEnvironment(env: NodeJS.ProcessEnv = process.env): AppCo
   const jwtSecret =
     rawSecret || "algolens_dev_secret_only_for_local_development_do_not_use_in_prod";
 
-  if (!rawSecret && nodeEnv !== "test" && executionRole !== "worker") {
+  if (!rawSecret && nodeEnv !== "test" && executionRole === "api") {
     console.warn(
-      "⚠️  [AlgoLens Config Warning] No JWT_SECRET provided in environment. " +
+      "⚠️  [AlgoScope Config Warning] No JWT_SECRET provided in environment. " +
         "Using development fallback key. This fallback is strictly forbidden in production."
     );
   }
@@ -177,7 +179,7 @@ export function validateEnvironment(env: NodeJS.ProcessEnv = process.env): AppCo
   const googleRedirectUri =
     env.GOOGLE_REDIRECT_URI?.trim() || `http://localhost:${isNaN(port) ? 5000 : port}/api/auth/google/callback`;
 
-  const emailFrom = env.EMAIL_FROM?.trim() || "AlgoLens <noreply@algolens.dev>";
+  const emailFrom = env.EMAIL_FROM?.trim() || "";
   const brevoApiKey = executionRole !== "worker" ? env.BREVO_API_KEY?.trim() : undefined;
   const resendApiKey = executionRole !== "worker" ? env.RESEND_API_KEY?.trim() : undefined;
   const smtpHost = executionRole !== "worker" ? env.SMTP_HOST?.trim() : undefined;

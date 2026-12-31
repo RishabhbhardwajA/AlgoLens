@@ -34,15 +34,23 @@ let activePglite: { close: () => Promise<void> } | null = null;
 let activeDriver: DbDriverKind | null = null;
 let initPromise: Promise<AppDatabase> | null = null;
 
-function resolveSslOption(connectionUrl: string): boolean | { rejectUnauthorized: boolean } {
-  if (
-    config.DB_SSL ||
-    /sslmode=(require|verify-ca|verify-full)/i.test(connectionUrl) ||
-    /\.(neon\.tech|supabase\.co|supabase\.com)/i.test(connectionUrl)
-  ) {
-    return { rejectUnauthorized: false };
+function withVerifiedTls(connectionUrl: string, requireTls: boolean): string {
+  let url: URL;
+  try {
+    url = new URL(connectionUrl);
+  } catch {
+    throw new Error("The configured PostgreSQL connection URL is invalid.");
   }
-  return false;
+  const sslMode = url.searchParams.get("sslmode") ?? "";
+  if (
+    requireTls ||
+    ["require", "verify-ca", "verify-full"].includes(sslMode) ||
+    /\.(neon\.tech|supabase\.co|supabase\.com)$/i.test(url.hostname)
+  ) {
+    url.searchParams.set("sslmode", "verify-full");
+    return url.toString();
+  }
+  return connectionUrl;
 }
 
 async function initConnection(): Promise<AppDatabase> {
@@ -52,13 +60,13 @@ async function initConnection(): Promise<AppDatabase> {
   if (isTest) {
     const testUrl = config.TEST_DATABASE_URL || process.env.TEST_DATABASE_URL?.trim();
     if (testUrl) {
-      const schemaName = `algolens_test_${process.pid}`;
+      const schemaName = `algolens_test_${process.pid}_${Date.now()}`;
       const pool = new Pool({
-        connectionString: testUrl,
+        connectionString: withVerifiedTls(testUrl, process.env.DB_SSL === "true"),
+        options: "-c search_path=" + schemaName + ",public",
         max: 5,
         idleTimeoutMillis: 15_000,
         connectionTimeoutMillis: 8_000,
-        ssl: resolveSslOption(testUrl),
       });
       pool.on("error", (err) => {
         console.error("[PostgreSQL Test Pool Error]:", err.message);
@@ -66,18 +74,25 @@ async function initConnection(): Promise<AppDatabase> {
 
       const setupClient = await pool.connect();
       try {
-        await setupClient.query(`CREATE SCHEMA IF NOT EXISTS "${schemaName}"`);
-        await setupClient.query(`SET search_path TO "${schemaName}", public`);
+        const { readMigrationFiles } = await import("drizzle-orm/migrator");
+        await setupClient.query("BEGIN");
+        await setupClient.query(`CREATE SCHEMA "${schemaName}"`);
+        // Generated foreign keys in the original migration explicitly target public.
+        // Bind them to this disposable test schema without changing shipped migrations.
+        for (const migration of readMigrationFiles({ migrationsFolder: MIGRATIONS_DIR })) {
+          for (const statement of migration.sql) {
+            await setupClient.query(statement.replaceAll('"public".', `"${schemaName}".`));
+          }
+        }
+        await setupClient.query("COMMIT");
+      } catch (error) {
+        await setupClient.query("ROLLBACK");
+        throw error;
       } finally {
         setupClient.release();
       }
 
-      pool.on("connect", (client) => {
-        void client.query(`SET search_path TO "${schemaName}", public`);
-      });
-
       const db = drizzlePg(pool, { schema: dbSchema }) as NodePgDatabase<typeof dbSchema>;
-      await migratePg(db, { migrationsFolder: MIGRATIONS_DIR, migrationsSchema: schemaName });
 
       activePool = pool;
       activeDb = db;
@@ -103,19 +118,36 @@ async function initConnection(): Promise<AppDatabase> {
   // 2. Configured PostgreSQL URL (Docker Compose Postgres, Neon, Supabase, RDS, Cloud SQL)
   const dbUrl = config.DATABASE_URL || process.env.DATABASE_URL?.trim();
   if (dbUrl) {
+    const connectionString = withVerifiedTls(dbUrl, config.DB_SSL);
     const pool = new Pool({
-      connectionString: dbUrl,
+      connectionString,
       max: config.DB_POOL_MAX,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 8_000,
-      ssl: resolveSslOption(dbUrl),
     });
     pool.on("error", (err) => {
       console.error("[PostgreSQL Pool Idle Error]:", err.message);
     });
 
     const db = drizzlePg(pool, { schema: dbSchema }) as NodePgDatabase<typeof dbSchema>;
-    await migratePg(db, { migrationsFolder: MIGRATIONS_DIR });
+    try {
+      // Use a separate transaction to hold the lock while Drizzle manages its own.
+      // A transaction-scoped lock also works through transaction-mode poolers.
+      const lockClient = new pg.Client({ connectionString, connectionTimeoutMillis: 8_000 });
+      try {
+        await lockClient.connect();
+        await lockClient.query("BEGIN");
+        await lockClient.query("SET LOCAL lock_timeout = '30s'");
+        await lockClient.query("SELECT pg_advisory_xact_lock(736466192, 1)");
+        await migratePg(db, { migrationsFolder: MIGRATIONS_DIR });
+        await lockClient.query("COMMIT");
+      } finally {
+        await lockClient.end();
+      }
+    } catch (error) {
+      await pool.end();
+      throw error;
+    }
 
     activePool = pool;
     activeDb = db;
@@ -144,7 +176,7 @@ async function initConnection(): Promise<AppDatabase> {
   activeDb = db as unknown as AppDatabase;
   activeDriver = "pglite-dev";
   console.warn(
-    `[AlgoLens DB Warning] DATABASE_URL not configured — running local PostgreSQL via PGlite (${DEV_PGLITE_DIR}). ` +
+    `[AlgoScope DB Warning] DATABASE_URL not configured — running local PostgreSQL via PGlite (${DEV_PGLITE_DIR}). ` +
       `Set DATABASE_URL (e.g. via Docker Compose or Neon/Supabase) for pooled PostgreSQL.`
   );
   return activeDb;

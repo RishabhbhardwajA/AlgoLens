@@ -1,4 +1,5 @@
 import app from "./app.js";
+import { startScheduler, shutdown } from "./jobs/queue.js";
 import {
   ensureDatabaseReady,
   closeDatabase,
@@ -9,6 +10,7 @@ import { validateEnvironment } from "./config/env.js";
 
 // Validate environment configuration (rejects missing/weak/example JWT_SECRET in production)
 const config = validateEnvironment();
+if (config.EXECUTION_ROLE !== "api") throw new Error("Invalid API role");
 const PORT = config.PORT;
 
 let server: ReturnType<typeof app.listen> | null = null;
@@ -26,6 +28,7 @@ function gracefulShutdown(signal: string, exitCode = 0) {
 
   const finalize = async () => {
     try {
+      await shutdown();
       await closeDatabase();
       console.log("🐘 PostgreSQL connection pool closed cleanly.");
     } catch (err) {
@@ -52,11 +55,11 @@ function gracefulShutdown(signal: string, exitCode = 0) {
 }
 
 process.on("unhandledRejection", (reason) => {
-  console.error("[AlgoLens UnhandledRejection]:", reason);
+  console.error("[AlgoScope UnhandledRejection]:", reason);
 });
 
 process.on("uncaughtException", (err) => {
-  console.error("[AlgoLens UncaughtException]:", err);
+  console.error("[AlgoScope UncaughtException]:", err);
   gracefulShutdown("uncaughtException", 1);
 });
 
@@ -65,6 +68,7 @@ process.on("SIGINT", () => gracefulShutdown("SIGINT", 0));
 
 async function bootstrap() {
   await ensureDatabaseReady();
+  startScheduler();
   const dbInfo = getDbDriverInfo();
 
   await cleanupExpiredAuthRecords();
@@ -74,7 +78,7 @@ async function bootstrap() {
   dbCleanupTimer.unref();
 
   server = app.listen(PORT, () => {
-    console.log(`🚀 AlgoLens Backend Server running on http://localhost:${PORT}`);
+    console.log(`🚀 AlgoScope Backend Server running on http://localhost:${PORT}`);
     console.log(`🐘 Database initialized cleanly (driver: ${dbInfo.driver})`);
     console.log(`🔒 Authentication & User API active at http://localhost:${PORT}/api/auth`);
   });
@@ -95,6 +99,6 @@ async function bootstrap() {
 }
 
 bootstrap().catch((err) => {
-  console.error("❌ Failed to initialize AlgoLens backend:", err);
+  console.error("❌ Failed to initialize AlgoScope backend:", err);
   process.exit(1);
 });

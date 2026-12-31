@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Link, useLocation } from "react-router-dom";
 import { Navigation } from "@/components/Navigation/Navigation";
 import { MatrixBackground } from "@/components/MatrixBackground/MatrixBackground";
@@ -9,18 +9,18 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 import Home from "@/pages/Home";
-import Explorer from "@/pages/Explorer";
-import VisualizerPage from "@/pages/Visualizer";
-import Playground from "@/pages/Playground";
-import GraphBuilder from "@/pages/GraphBuilder";
-import Login from "@/pages/Login";
-import Register from "@/pages/Register";
-import ForgotPassword from "@/pages/ForgotPassword";
-import Profile from "@/pages/Profile";
-import AlgorithmRace from "@/features/comparison/AlgorithmRace";
+const Explorer = lazy(() => import("@/pages/Explorer"));
+const VisualizerPage = lazy(() => import("@/pages/Visualizer"));
+const Playground = lazy(() => import("@/pages/Playground"));
+const GraphBuilder = lazy(() => import("@/pages/GraphBuilder"));
+const Login = lazy(() => import("@/pages/Login"));
+const Register = lazy(() => import("@/pages/Register"));
+const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
+const Profile = lazy(() => import("@/pages/Profile"));
+const AlgorithmRace = lazy(() => import("@/features/comparison/AlgorithmRace"));
 
 export default function App() {
-  const { checkAuth } = useAuthStore();
+  const checkAuth = useAuthStore((state) => state.checkAuth);
 
   useEffect(() => {
     checkAuth();
@@ -59,36 +59,38 @@ function RoutedContent() {
   const location = useLocation();
   return (
     <AppErrorBoundary resetKey={`${location.pathname}${location.search}`}>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/explore" element={<Explorer />} />
-        <Route path="/explorer" element={<Explorer />} />
-        <Route path="/visualizer" element={<VisualizerPage />} />
-        <Route path="/visualizer/:id" element={<VisualizerPage />} />
-        <Route path="/playground" element={<Playground />} />
-        <Route path="/race" element={<AlgorithmRace />} />
-        <Route path="/builder" element={<GraphBuilder />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route
-          path="/profile"
-          element={
-            <ProtectedRoute>
-              <Profile />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <Suspense fallback={<p role="status" className="py-12 text-center text-slate-500">Loading…</p>}>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/explore" element={<Explorer />} />
+          <Route path="/explorer" element={<Explorer />} />
+          <Route path="/visualizer" element={<VisualizerPage />} />
+          <Route path="/visualizer/:id" element={<VisualizerPage />} />
+          <Route path="/playground" element={<Playground />} />
+          <Route path="/race" element={<AlgorithmRace />} />
+          <Route path="/builder" element={<GraphBuilder />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <Profile />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
     </AppErrorBoundary>
   );
 }
 
 function NotFound() {
   useDocumentMeta({
-    title: "404 — Page Not Found | AlgoLens",
-    description: "The requested page does not exist on AlgoLens.",
+    title: "404 — Page Not Found | AlgoScope",
+    description: "The requested page does not exist on AlgoScope.",
     canonicalPath: "/",
     noIndex: true,
   });

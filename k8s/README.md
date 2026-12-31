@@ -1,4 +1,4 @@
-# AlgoLens — AWS Kubernetes Deployment Guide
+# AlgoScope — AWS Kubernetes Deployment Guide
 
 > **Stack:** EKS (Kubernetes) · ECR (Container Registry) · RDS PostgreSQL / Neon · ALB Ingress · GitHub Actions CI/CD
 
@@ -59,9 +59,11 @@ k8s/base/
 ├── worker-service.yaml     ClusterIP service for worker on port 5050
 ├── networkpolicy.yaml      Worker egress isolation policy
 ├── hpa.yaml                HorizontalPodAutoscaler (CPU 60% / Memory 75%)
-├── ingress.yaml            AWS ALB Ingress (HTTPS, ACM cert, WAF-ready)
 ├── pvc.yaml                EBS PVC (gp2/gp3) — for file uploads if needed
-└── kustomization.yaml      Aggregates all resources; image tags set by CI/CD
+└── kustomization.yaml      Shared workloads and services
+k8s/overlays/
+├── aws/                    ALB ingress and ECR images
+└── self-hosted/            Nginx ingress, cert-manager issuer, and Docker Hub images
 ```
 
 ---
@@ -155,7 +157,7 @@ kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/late
 # Create IAM role that GitHub Actions can assume via OIDC
 # Replace GITHUB_ORG/REPO with your actual GitHub org/repo name
 aws iam create-role \
-  --role-name AlgoLensGitHubActionsRole \
+  --role-name AlgoScopeGitHubActionsRole \
   --assume-role-policy-document '{
     "Version": "2012-10-17",
     "Statement": [{
@@ -171,14 +173,14 @@ aws iam create-role \
 
 # Attach ECR push + EKS deploy permissions
 aws iam attach-role-policy \
-  --role-name AlgoLensGitHubActionsRole \
+  --role-name AlgoScopeGitHubActionsRole \
   --policy-arn arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPowerUser
 
 # For EKS deploy, also add the role to EKS aws-auth ConfigMap:
 eksctl create iamidentitymapping \
   --cluster algolens-cluster \
   --region $AWS_REGION \
-  --arn arn:aws:iam::${AWS_ACCOUNT_ID}:role/AlgoLensGitHubActionsRole \
+  --arn arn:aws:iam::${AWS_ACCOUNT_ID}:role/AlgoScopeGitHubActionsRole \
   --username github-actions \
   --group system:masters
 ```
@@ -192,7 +194,7 @@ In your GitHub repository → **Settings → Secrets → Actions**, add:
 | `AWS_ACCOUNT_ID` | Your 12-digit AWS account ID |
 | `AWS_REGION` | e.g. `ap-south-1` |
 | `EKS_CLUSTER_NAME` | `algolens-cluster` |
-| `AWS_ROLE_ARN` | `arn:aws:iam::<ID>:role/AlgoLensGitHubActionsRole` |
+| `AWS_ROLE_ARN` | `arn:aws:iam::<ID>:role/AlgoScopeGitHubActionsRole` |
 
 ### Step 7 — Create Kubernetes Namespace and Secrets
 
@@ -211,7 +213,7 @@ kubectl create secret generic algolens-secrets \
   --from-literal=GEMINI_API_KEY="" \
   --from-literal=GOOGLE_CLIENT_ID="" \
   --from-literal=GOOGLE_CLIENT_SECRET="" \
-  --from-literal=GOOGLE_REDIRECT_URI="https://algolens.dev/api/auth/google/callback" \
+  --from-literal=GOOGLE_REDIRECT_URI="https://app.example.test/api/auth/google/callback" \
   --from-literal=SMTP_HOST="" \
   --from-literal=SMTP_USER="" \
   --from-literal=SMTP_PASS=""
@@ -222,14 +224,14 @@ kubectl create secret generic algolens-secrets \
 
 ### Step 8 — Update Domain and ACM Cert in ingress.yaml
 
-Edit `k8s/base/ingress.yaml` and replace:
-- `<YOUR_DOMAIN>` → your actual domain (e.g. `algolens.dev`)
+Edit `k8s/overlays/aws/ingress.yaml` and replace:
+- `<YOUR_DOMAIN>` → your actual domain (e.g. `app.example.test`)
 - `<ACM_CERT_ARN>` → your ACM certificate ARN
 
 ```bash
 # Request a free ACM certificate (requires DNS validation)
 aws acm request-certificate \
-  --domain-name algolens.dev \
+  --domain-name app.example.test \
   --validation-method DNS \
   --region $AWS_REGION
 ```
@@ -252,18 +254,18 @@ ECR="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 
 # Build and push
 aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR
-docker build -t algolens:$IMAGE_TAG .
-docker build -f Dockerfile.worker -t algolens-worker:$IMAGE_TAG .
+docker build -t "$ECR/algolens:$IMAGE_TAG" .
+docker build -f Dockerfile.worker -t "$ECR/algolens-worker:$IMAGE_TAG" .
 docker push $ECR/algolens:$IMAGE_TAG
 docker push $ECR/algolens-worker:$IMAGE_TAG
 
 # Update kustomize image tags and deploy
-cd k8s/base
+cd k8s/overlays/aws
 kustomize edit set image \
   "algolens=$ECR/algolens:$IMAGE_TAG" \
   "algolens-java-worker=$ECR/algolens-worker:$IMAGE_TAG"
-cd ../..
-kubectl apply -k k8s/base
+cd ../../..
+kubectl apply -k k8s/overlays/aws
 kubectl rollout status deployment/algolens-deployment -n algolens --timeout=180s
 ```
 
@@ -289,7 +291,7 @@ aws rds create-db-instance \
 ```
 
 > [!IMPORTANT]
-> Place RDS in the **same VPC** as EKS. Add a security group rule allowing the EKS node security group to connect on port 5432. Set `DB_SSL=true` in the ConfigMap and append `?sslmode=require` to `DATABASE_URL`.
+> Place RDS in the same VPC as EKS. Allow the EKS application to connect on port 5432. Set `DB_SSL=true`, mount the RDS CA bundle, and include its container path as `sslrootcert` in `DATABASE_URL` for certificate and hostname verification.
 
 ---
 

@@ -22,6 +22,7 @@ import { bfsGraph } from "./graphs/bfsGraph";
 import { reverseLinkedList } from "./linkedList/reverseLinkedList";
 import { detectCycle } from "./linkedList/detectCycle";
 import { climbingStairs } from "./dp/climbingStairs";
+import { EXPANDED_LESSONS } from "./lessons";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const REGISTRY: Record<string, VisualizableAlgorithm<any>> = {
@@ -48,10 +49,11 @@ const REGISTRY: Record<string, VisualizableAlgorithm<any>> = {
   "reverse-linked-list": reverseLinkedList,
   "detect-cycle": detectCycle,
   "climbing-stairs": climbingStairs,
+  ...Object.fromEntries(EXPANDED_LESSONS.map((algorithm) => [algorithm.id, algorithm])),
 };
 
 export function getAlgorithm(id: string): VisualizableAlgorithm | undefined {
-  return REGISTRY[id];
+  return Object.prototype.hasOwnProperty.call(REGISTRY, id) ? REGISTRY[id] : undefined;
 }
 
 export function getAllAlgorithms(): VisualizableAlgorithm[] {

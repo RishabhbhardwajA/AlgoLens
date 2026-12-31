@@ -1,13 +1,13 @@
-# AlgoLens — Complete DevOps, Docker & Kubernetes Deployment Guide
+# AlgoScope — Complete DevOps, Docker & Kubernetes Deployment Guide
 
 > **Audience:** Computer Science Students, Full-Stack Engineers & DevOps Practitioners  
-> **Repository:** AlgoLens Interactive DSA Platform  
+> **Repository:** AlgoScope Interactive DSA Platform
 
 ---
 
 ## 1. System & Production Architecture
 
-AlgoLens utilizes a unified, single-container production architecture. Rather than running separate frontend and backend servers behind an external reverse proxy, Node.js and Express serve both the authenticated REST API (`/api/*`) and the precompiled React single-page application (SPA) (`/*`).
+AlgoScope utilizes a unified, single-container production architecture. Rather than running separate frontend and backend servers behind an external reverse proxy, Node.js and Express serve both the authenticated REST API (`/api/*`) and the precompiled React single-page application (SPA) (`/*`).
 
 ```text
                User Browser (Desktop / Mobile)
@@ -23,12 +23,11 @@ AlgoLens utilizes a unified, single-container production architecture. Rather th
     │  └── /*             ──► express.static(dist) + SPA  │
     └─────────────────────────┬───────────────────────────┘
                               │
-                              ▼ Embedded DatabaseSync
+                              ▼ PostgreSQL connection pool
     ┌─────────────────────────────────────────────────────┐
-    │          SQLite Persistent Storage                  │
-    │  Location: $DATABASE_PATH (/data/algolens.db)        │
-    │  Mode: Write-Ahead Logging (PRAGMA journal_mode=WAL)│
-    │  Foreign Keys: ON (Cascading integrity)             │
+    │          PostgreSQL                                  │
+    │  Connection: DATABASE_URL                             │
+    │  Schema and migrations: Drizzle                       │
     └─────────────────────────────────────────────────────┘
 ```
 
@@ -38,17 +37,16 @@ AlgoLens utilizes a unified, single-container production architecture. Rather th
 
 To help you understand how modern cloud infrastructure works, here is how standard DevOps concepts map directly to this project:
 
-| Concept | Industry Definition | Role in AlgoLens |
+| Concept | Industry Definition | Role in AlgoScope |
 | :--- | :--- | :--- |
 | **Image** | A read-only, immutable package containing code, runtime, system tools, and dependencies. | `algolens:local` — built using `Dockerfile`, containing Alpine Linux, Node 22, and compiled dist files. |
 | **Container** | A running, isolated instance of an image sharing the host OS kernel. | `algolens-app` — the active running process hosting Express on port 5000. |
-| **Pod** | The smallest deployable computing unit in Kubernetes, containing one or more containers. | `algolens-deployment-xxxx-yyyy` — holds the AlgoLens container, temporary volume, and storage mounts. |
-| **Deployment** | A Kubernetes controller that declares desired state, replicas, rollout strategy, and updates. | `algolens-deployment` — maintains exactly 1 replica and manages rolling updates with zero downtime. |
-| **Service** | A stable network abstraction (IP and DNS name) routing traffic to dynamic Pod IPs. | `algolens-service` — provides a stable `ClusterIP` pointing to port 5000 of matching AlgoLens pods. |
-| **ConfigMap** | Stores non-sensitive configuration keys and values outside container images. | `algolens-config` — injects `PORT="5000"`, `NODE_ENV="production"`, and `DATABASE_PATH="/data/algolens.db"`. |
-| **Secret** | Stores sensitive credentials (tokens, passwords) separately from configuration. | `algolens-secrets` — injects `JWT_SECRET` generated imperatively via `openssl rand -base64 48`. |
-| **PersistentVolumeClaim (PVC)** | A request for persistent, durable disk storage that survives Pod restarts and deletions. | `algolens-data-pvc` — 1Gi storage volume mounted at `/data` where SQLite preserves user accounts. |
-| **CI/CD Pipeline** | Automated sequence of validation, testing, building, and publishing triggered by code changes. | `.github/workflows/ci.yml` — runs `npm test`, builds images, scans vulnerabilities, and pushes to GHCR. |
+| **Pod** | The smallest deployable computing unit in Kubernetes, containing one or more containers. | `algolens-deployment-xxxx-yyyy` — holds the AlgoScope container, temporary volume, and storage mounts. |
+| **Deployment** | A Kubernetes controller that declares desired state, replicas, rollout strategy, and updates. | `algolens-deployment` manages rolling updates and works with the HPA. |
+| **Service** | A stable network abstraction (IP and DNS name) routing traffic to dynamic Pod IPs. | `algolens-service` — provides a stable `ClusterIP` pointing to port 5000 of matching AlgoScope pods. |
+| **ConfigMap** | Stores non-sensitive configuration keys and values outside container images. | `algolens-config` sets the web origin, API port, and worker URL. |
+| **Secret** | Stores sensitive credentials separately from configuration. | `algolens-secrets` provides `DATABASE_URL`, `JWT_SECRET`, and provider credentials. |
+| **CI/CD Pipeline** | Automated validation, build, scan, and publication. | GitHub Actions tests both workspaces, scans both images, and pushes the verified images to ECR. |
 
 ---
 
@@ -74,9 +72,10 @@ Generate a 48-byte cryptographically random secret:
 openssl rand -base64 48
 
 # On Windows PowerShell:
-[Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Minimum 0 -Maximum 256 }))
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))"
 ```
 Paste this into your `.env` file under `JWT_SECRET`.
+Set a unique `POSTGRES_PASSWORD` before exposing the application beyond local development.
 
 ### 3. Run with Docker Compose
 ```bash
@@ -91,22 +90,22 @@ docker compose logs -f
 ```
 
 ### 4. Verify Database Persistence Across Restarts
-To prove your SQLite database persists across container updates:
+To verify the Compose PostgreSQL database persists across container updates:
 1. Open `http://localhost:5000` and register a new test user.
 2. Stop and recreate the container:
    ```bash
    docker compose down
    docker compose up -d
    ```
-3. Refresh `http://localhost:5000` and log in with your account. All bookmarks, progress, and accounts remain intact because the volume `algolens-sqlite-data` is external to the container filesystem.
+3. Refresh `http://localhost:5000` and log in again. The named volume `algolens-pg-data` stores PostgreSQL data independently of the containers.
 
 ---
 
 ## 4. Kubernetes Deployment Guide
 
-### Architectural Scaling Rule (SQLite)
-> [!IMPORTANT]
-> **Single-Replica Deployment:** AlgoLens sets `replicas: 1` in `k8s/base/deployment.yaml`. SQLite operates on local file locks with WAL journal mode. If multiple pods simultaneously mount a shared ReadWriteMany network disk, concurrent writes cause database corruption (`SQLITE_BUSY` or locking faults). To scale horizontally, migrate the data layer to PostgreSQL or MySQL.
+### PostgreSQL and scaling
+
+Set `DATABASE_URL` for every API replica. Size `DB_POOL_MAX` against the database connection budget and allow two connections during startup migrations. When TLS is enabled, the API verifies the server hostname and certificate. For a private database CA, mount its PEM bundle in the API container and set `sslrootcert` in `DATABASE_URL` to the mounted path.
 
 ### 1. Start Local Cluster
 ```bash
@@ -135,16 +134,18 @@ kubectl apply -f k8s/base/namespace.yaml
 # 2. Inject real random secret
 kubectl create secret generic algolens-secrets \
   --namespace algolens \
+  --from-literal=DATABASE_URL="$DATABASE_URL" \
   --from-literal=JWT_SECRET="$(openssl rand -base64 48)"
 ```
 
 ### 4. Deploy Manifests using Kustomize
 ```bash
-# Validate manifests via dry-run
-kubectl apply --dry-run=client -k k8s/base
+# Use aws for EKS, or select self-hosted for the Nginx overlay.
+# Configure the overlay's image names, public domain, and TLS settings first.
+kubectl apply --dry-run=server -k k8s/overlays/aws
 
 # Deploy to cluster
-kubectl apply -k k8s/base
+kubectl apply -k k8s/overlays/aws
 ```
 
 ### 5. Access the Application via Port-Forwarding
@@ -154,10 +155,10 @@ kubectl port-forward service/algolens-service 5000:5000 -n algolens
 Open `http://localhost:5000`.
 
 ### 6. Inspecting Health Probes
-AlgoLens defines three health probes in `deployment.yaml`:
+AlgoScope defines three health probes in `deployment.yaml`:
 - **`startupProbe`**: Gives Node.js up to 30 seconds to boot before checking readiness.
-- **`readinessProbe`**: Determines when the pod is ready to accept HTTP traffic from the Service.
-- **`livenessProbe`**: Restarts the pod if the process deadlocks or terminates unexpectedly.
+- **`readinessProbe`** checks PostgreSQL connectivity at `/api/health`.
+- **`livenessProbe`** checks HTTP process responsiveness at `/api/live`.
 
 Check probe status:
 ```bash
@@ -168,7 +169,7 @@ kubectl describe pod -l app.kubernetes.io/name=algolens -n algolens
 
 ## 5. Security & Sandbox Boundary Documentation
 
-AlgoLens implements a multi-layered defense-in-depth model:
+AlgoScope implements a multi-layered defense-in-depth model:
 
 ### 1. Production JWT Enforcement
 - Startup validation in `backend/src/config/env.ts` enforces that when `NODE_ENV === "production"`, `JWT_SECRET` must be set, must not match documented public examples, and must be at least 32 characters long.
@@ -181,9 +182,7 @@ AlgoLens implements a multi-layered defense-in-depth model:
 - **Scope Shadowing:** `new Function()` parameters shadow `window`, `document`, `localStorage`, and `sessionStorage` as `undefined`.
 
 ### 3. Content Security Policy (CSP)
-- HTTP response headers set a strict policy:
-  `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' http://localhost:5000 http://127.0.0.1:5000;`
-- Outbound requests to external domains (e.g. `https://evil.com`) are blocked by the browser network layer before leaving the client.
+- Production Express and Vercel responses give the compiled playground worker its own CSP with `connect-src 'none'` and `worker-src 'none'`. Apply the same header when serving the build from another static host.
 
 ### 4. Security Boundary Notice
 > [!NOTE]
@@ -193,37 +192,17 @@ AlgoLens implements a multi-layered defense-in-depth model:
 
 ## 6. Backup & Disaster Recovery
 
-### Creating a Safe SQLite Backup
-Because SQLite operates with Write-Ahead Logging (`WAL`), copying `algolens.db` directly while active can miss un-checkpointed WAL frames. Use SQLite's online backup API:
+### PostgreSQL backups
+
+Run this from a shell that preserves binary output, such as Bash or PowerShell 7.4+.
 
 ```bash
-# Docker Compose:
-docker compose exec algolens node -e "
-  const { DatabaseSync } = require('node:sqlite');
-  const db = new DatabaseSync('/app/backend/data/algolens.db');
-  db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
-  console.log('WAL flushed.');
-"
-docker cp algolens-app:/app/backend/data/algolens.db ./backup-$(date +%Y%m%d).db
-
-# Kubernetes:
-POD=$(kubectl get pod -n algolens -l app.kubernetes.io/name=algolens -o jsonpath='{.items[0].metadata.name}')
-kubectl exec -n algolens $POD -- node -e "
-  const { DatabaseSync } = require('node:sqlite');
-  const db = new DatabaseSync('/data/algolens.db');
-  db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
-"
-kubectl cp algolens/$POD:/data/algolens.db ./backup-$(date +%Y%m%d).db
+docker compose exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > algolens.dump
 ```
 
-### Restoring from Backup
-```bash
-# Docker Compose:
-docker compose down
-docker cp ./backup-20261018.db algolens-app:/app/backend/data/algolens.db
-docker compose up -d
+### Restore verification
 
-# Kubernetes:
-kubectl cp ./backup-20261018.db algolens/$POD:/data/algolens.db
-kubectl rollout restart deployment/algolens-deployment -n algolens
+Provision an empty test database and set `RESTORE_DATABASE_URL` to it. Verify the restored data and application workflows before using a backup for recovery. For managed PostgreSQL, enable snapshots or point-in-time recovery and rehearse recovery in a separate instance.
+```bash
+pg_restore --exit-on-error --no-owner --dbname="$RESTORE_DATABASE_URL" algolens.dump
 ```

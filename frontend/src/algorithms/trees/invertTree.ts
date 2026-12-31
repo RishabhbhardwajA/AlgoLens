@@ -166,7 +166,7 @@ public:
   execute(input: InvertTreeInput): ExecutionStep[] {
     resetStepCounter();
     // Deep clone the input tree so we don't mutate the original input ref
-    const root = parseTreeInput(JSON.stringify(input));
+    const root = structuredClone(input);
     const steps: ExecutionStep[] = [];
     const nodeMeta: NodeMetaMap = {};
     let frameIdCounter = 0;

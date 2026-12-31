@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 // Allow importing CSS files in TypeScript
 declare module "*.css" {
   const content: Record<string, string>;

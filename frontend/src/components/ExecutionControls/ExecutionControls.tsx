@@ -183,10 +183,16 @@ export function ExecutionControls() {
               if (!hasStarted || totalSteps <= 0) return;
               if (e.key === "ArrowRight") {
                 e.preventDefault();
+                e.stopPropagation();
                 next();
               } else if (e.key === "ArrowLeft") {
                 e.preventDefault();
+                e.stopPropagation();
                 prev();
+              } else if (e.key === "Home" || e.key === "End") {
+                e.preventDefault();
+                e.stopPropagation();
+                jumpTo(e.key === "Home" ? 0 : totalSteps - 1);
               }
             }}
             className="relative w-16 sm:w-28 xl:w-36 h-1.5 bg-slate-200 rounded-full overflow-hidden cursor-pointer group shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"

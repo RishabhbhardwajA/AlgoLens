@@ -19,7 +19,7 @@ export function parseTreeInput(input: string): TreeNode | null {
   if (!inner) return null;
 
   const parts = inner.split(",").map((s) => s.trim());
-  if (parts.length === 0 || parts[0] === "null") return null;
+  if (parts.length > 255) throw new Error("Tree input cannot exceed 255 entries.");
 
   const nodes: (TreeNode | null)[] = [];
   let idCounter = 0;
@@ -29,20 +29,22 @@ export function parseTreeInput(input: string): TreeNode | null {
       nodes.push(null);
     } else {
       if (!/^-?\d+$/.test(part)) throw new Error(`Invalid tree value: "${part}" — only integers are supported.`);
-      const val = parseInt(part, 10);
+      const val = Number(part);
+      if (!Number.isSafeInteger(val)) throw new Error("Tree values must be safe integers.");
       nodes.push({ id: `node-${idCounter++}`, value: val, left: null, right: null });
     }
   }
 
   // Level-order assignment of children
   const root = nodes[0];
+  if (!root && nodes.some((node) => node !== null)) throw new Error("Tree contains a node without a parent.");
   if (!root) return null;
 
   const queue: TreeNode[] = [root];
   let i = 1;
 
-  while (queue.length > 0 && i < nodes.length) {
-    const current = queue.shift()!;
+  for (let head = 0; head < queue.length && i < nodes.length; head++) {
+    const current = queue[head];
 
     if (i < nodes.length) {
       current.left = nodes[i++];
@@ -54,6 +56,7 @@ export function parseTreeInput(input: string): TreeNode | null {
     }
   }
 
+  if (nodes.slice(i).some((node) => node !== null)) throw new Error("Tree contains a node without a parent.");
   return root;
 }
 

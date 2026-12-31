@@ -42,7 +42,7 @@ function strongPasswordSchema(fieldLabel: string) {
   return z
     .string({ error: `${fieldLabel} is required.` })
     .min(8, `${fieldLabel} must be at least 8 characters long.`)
-    .max(128, `${fieldLabel} cannot exceed 128 characters.`)
+    .refine((val) => Buffer.byteLength(val, "utf8") <= 72, `${fieldLabel} cannot exceed 72 UTF-8 bytes.`)
     .refine(
       (val) => /[A-Za-z]/.test(val) && /[0-9]/.test(val),
       `${fieldLabel} must contain at least one letter and one number.`

@@ -25,7 +25,7 @@ export class SourceLineNotFoundError extends Error {
  * Resolves the 1-indexed line number in sourceCode matching a given substring or RegExp.
  *
  * NOTE ON ARCHITECTURE & LIMITATION:
- * AlgoLens uses pattern-based statement matching against the source text rather than
+ * AlgoScope uses pattern-based statement matching against the source text rather than
  * full AST compiler sourcemaps. This provides robust compensation for line shifts
  * caused by inserted comments, blank lines, and docstrings without requiring a full Babel/TypeScript
  * compiler in the runtime client. However, if a statement is completely renamed or edited,

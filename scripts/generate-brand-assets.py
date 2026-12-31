@@ -1,14 +1,16 @@
 """
-Generates AlgoLens flat 2D "Algorithm Focus" raster assets:
+Generates AlgoScope flat 2D "Algorithm Focus" raster assets:
 - multi-resolution favicon.ico (16x16, 32x32, 48x48)
 - 180x180 apple-icon.png
 - 192x192 icon-192.png & 512x512 icon-512.png
-- 1200x630 Open Graph PNG social preview cards (default + route + 23 algorithms)
+- 1200x630 Open Graph PNG social preview cards (default, route, and original catalog cards)
 Requires Pillow >= 10.
 """
 
 from __future__ import annotations
 
+import argparse
+import json
 import math
 import os
 import re
@@ -19,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PUBLIC_DIR = ROOT / "frontend" / "public"
 OG_DIR = PUBLIC_DIR / "og"
 ALGO_META_FILE = ROOT / "frontend" / "src" / "data" / "algorithmMeta.ts"
+EXPANDED_CATALOG_FILE = ROOT / "backend" / "src" / "seo" / "expandedAlgorithms.json"
 
 
 def load_font(size: int, bold: bool = False, mono: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -303,7 +306,7 @@ def render_og_card(
 
     algo_w = draw.textlength("Algo", font=font_brand)
     draw.text((158, 66), "Algo", font=font_brand, fill=(244, 245, 247, 255))
-    draw.text((158 + algo_w, 66), "Lens", font=font_brand, fill=(238, 154, 44, 255))
+    draw.text((158 + algo_w, 66), "Scope", font=font_brand, fill=(238, 154, 44, 255))
     draw.text((160, 112), "Interactive DSA Platform", font=font_brand_sub, fill=(152, 166, 184, 255))
 
     # Category / Mode badge top-right
@@ -380,9 +383,36 @@ def render_og_card(
     img.convert("RGB").save(out_path, format="PNG", optimize=True)
 
 
+def render_catalog_cards(count: int) -> None:
+    render_og_card(
+        PUBLIC_DIR / "og-image.png",
+        title="See Algorithms Think in Real-Time",
+        subtitle="Step-by-step DSA visualizer, Java JDI debugger traces, Big-O race arena, and Gemini Socratic tutoring.",
+        badge_text="DSA PLATFORM",
+        metrics=[f"{count} Visualizers", "Java JDI Trace", "Big-O Benchmarks"],
+    )
+    render_og_card(
+        OG_DIR / "explore.png",
+        title="Algorithm Explorer",
+        subtitle=f"Explore {count} interactive algorithms across dynamic programming, trees, graphs, and more.",
+        badge_text="CATALOG",
+        metrics=[f"{count} Algorithms", "Arrays & Trees", "Interactive Steps"],
+    )
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--catalog-cards", action="store_true", help="Refresh the homepage and Explorer preview cards.")
+    options = parser.parse_args()
     PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
     OG_DIR.mkdir(parents=True, exist_ok=True)
+    algos = parse_algorithms_from_ts()
+    expanded = json.loads(EXPANDED_CATALOG_FILE.read_text(encoding="utf-8"))
+    ids = {entry["id"] for entry in [*algos, *expanded]}
+    render_catalog_cards(len(ids))
+    if options.catalog_cards:
+        print(f"Refreshed homepage and Explorer cards for {len(ids)} registered lessons.")
+        return
 
     # Remove superseded prism asset files cleanly
     for stale in ("apple-touch-icon.png", "site.webmanifest", "favicon.svg", "icons.svg"):
@@ -407,19 +437,7 @@ def main() -> None:
     )
 
     # 2. Default & Route Open Graph PNGs (1200x630)
-    algos = parse_algorithms_from_ts()
-    algo_count = len(algos)
-
-    render_og_card(
-        PUBLIC_DIR / "og-image.png",
-        title="See Algorithms Think in Real-Time",
-        subtitle="Step-by-step DSA visualizer, Java JDI debugger traces, Big-O race arena, and Gemini Socratic tutoring.",
-        badge_text="DSA PLATFORM",
-        metrics=[f"{algo_count} Visualizers", "Java JDI Trace", "Big-O Benchmarks"],
-    )
-
     static_route_cards = [
-        ("explore", "Algorithm Explorer", f"Browse {algo_count} interactive algorithms across Arrays, Trees, Graphs, Sorting, Recursion, and DP.", "CATALOG", [f"{algo_count} Algorithms", "Arrays & Trees", "Interactive Steps"]),
         ("playground", "Multi-Language Sandbox & JDI Tracer", "Compile and step through live OpenJDK JDI traces or run Python, C++, Java, and JS code.", "JDI DEBUGGER", ["OpenJDK JDI", "Call Stack Frames", "Variable State"]),
         ("race", "Algorithm Big-O Race", "Compare sorting and searching algorithms side-by-side on identical datasets to measure real work.", "COMPARISON", ["Comparisons", "Swaps & Writes", "Space Depth"]),
         ("builder", "Interactive Graph Builder", "Construct custom weighted graphs and visualize BFS, DFS, and Dijkstra shortest paths live.", "GRAPH LAB", ["BFS", "DFS", "Dijkstra"]),
@@ -437,7 +455,7 @@ def main() -> None:
             metrics=[f"Time: {alg['time']}", f"Space: {alg['space']}", "Live Stepping"],
         )
 
-    print(f"Generated Algorithm Focus icons and {len(static_route_cards) + len(algos) + 1} Open Graph PNG cards successfully.")
+    print(f"Generated Algorithm Focus icons and {len(static_route_cards) + len(algos) + 2} Open Graph PNG cards successfully.")
 
 
 if __name__ == "__main__":

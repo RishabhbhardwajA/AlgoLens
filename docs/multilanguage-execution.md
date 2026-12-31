@@ -1,4 +1,4 @@
-# AlgoLens — Multi-Language Execution and Tracing Architecture
+# AlgoScope — Multi-Language Execution and Tracing Architecture
 
 **Version:** 1.0.0  
 **Status:** Implemented & Verified  
@@ -8,7 +8,7 @@
 
 ## 1. Product Requirements & Core Philosophy
 
-AlgoLens enforces a strict tri-modal execution philosophy to ensure educational authenticity and trustworthy learning feedback:
+AlgoScope enforces a strict tri-modal execution philosophy to ensure educational authenticity and trustworthy learning feedback:
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────────────┐
@@ -24,13 +24,13 @@ AlgoLens enforces a strict tri-modal execution philosophy to ensure educational 
 ```
 
 > [!IMPORTANT]
-> **Authenticity Mandate:** AlgoLens never presents a predefined, hardcoded algorithm animation as the trace of arbitrary user code. If a language does not support tracing, the system allows **Run** mode with honest compiler/runtime stdout/stderr, while explicitly communicating that **Trace** mode is not available for that language.
+> **Authenticity Mandate:** AlgoScope never presents a predefined, hardcoded algorithm animation as the trace of arbitrary user code. If a language does not support tracing, the system allows **Run** mode with honest compiler/runtime stdout/stderr, while explicitly communicating that **Trace** mode is not available for that language.
 
 ---
 
 ## 2. Codebase Audit & Component Reuse Strategy
 
-An audit of the existing AlgoLens application reveals the baseline components and determines what can be reused versus what genuinely new subsystems are required:
+An audit of the existing AlgoScope application reveals the baseline components and determines what can be reused versus what genuinely new subsystems are required:
 
 | Existing Component | Audit Finding & Current Capability | Strategy & Integration Path |
 |---|---|---|
@@ -127,7 +127,7 @@ The Run mode delegates execution to a Judge0-compatible execution provider throu
 [Student Frontend]
         │
         ▼ (POST /api/execution/run)
-[AlgoLens Express API]
+[AlgoScope Express API]
    ├─► [Rate Limiter & Input Validator] (Payload size <= 64KB, timeout <= 10s)
    ├─► [Language Allowlist] (java, python, cpp, javascript)
    └─► [Execution Adapter]
@@ -178,7 +178,7 @@ Real Java tracing is implemented using the standard **Java Debug Interface (JDI)
 
 ## 6. Visualization & Playback Adapter (Phase 5)
 
-When a `TraceResult` returns from the Java tracer, the frontend adapter transforms the raw debugger events into AlgoLens's reactive visualization model:
+When a `TraceResult` returns from the Java tracer, the frontend adapter transforms the raw debugger events into AlgoScope's reactive visualization model:
 
 ```
 [Java Trace Result] 
@@ -215,7 +215,7 @@ The modular `TraceProvider` interface allows subsequent trace backends to be slo
 Executing untrusted code requires multiple layers of defense and zero reliance on false sandbox assumptions:
 
 ```
-[Student Request] ──► [AlgoLens API (Port 5000)]
+[Student Request] ──► [AlgoScope API (Port 5000)]
                            │
                            │ Network-Isolated HTTP /trace (no database, no secrets)
                            ▼

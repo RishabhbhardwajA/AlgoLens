@@ -1,0 +1,35 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: execution-dispatcher
+  namespace: algolens
+spec:
+  scaleTargetRef:
+    name: execution-dispatcher
+  pollingInterval: 15
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus.monitoring.svc:9090
+        threshold: "2"
+        query: 'sum(max by(status) (algoscope_jobs{job="algoscope",lane="java-trace",status=~"QUEUED|RUNNING"})) or vector(0)'
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: algolens-java-worker
+  namespace: algolens
+spec:
+  scaleTargetRef:
+    name: algolens-java-worker
+  pollingInterval: 15
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus.monitoring.svc:9090
+        threshold: "2"
+        query: 'sum(max by(status) (algoscope_jobs{job="algoscope",lane="java-trace",status=~"QUEUED|RUNNING"})) or vector(0)'

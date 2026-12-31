@@ -23,8 +23,8 @@ import {
 
 export default function Profile() {
   useDocumentMeta({
-    title: "Profile & Progress | AlgoLens",
-    description: "Manage your AlgoLens learning progress, bookmarks, snippets, and account preferences.",
+    title: "Profile & Progress | AlgoScope",
+    description: "Manage your AlgoScope learning progress, bookmarks, snippets, and account preferences.",
     canonicalPath: "/profile",
     noIndex: true,
   });

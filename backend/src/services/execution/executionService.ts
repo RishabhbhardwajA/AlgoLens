@@ -96,7 +96,7 @@ export class ExecutionService {
    * as soon as a learner opens the Sandbox capabilities endpoint.
    */
   public warmupTraceWorker(): void {
-    if (config.EXECUTION_ROLE === "worker" || !config.JAVA_TRACE_WORKER_URL || process.env.NODE_ENV === "test") {
+    if (!config.ENABLE_JAVA_TRACING || config.EXECUTION_ROLE === "worker" || !config.JAVA_TRACE_WORKER_URL || process.env.NODE_ENV === "test") {
       return;
     }
     const now = Date.now();
@@ -109,7 +109,7 @@ export class ExecutionService {
   }
 
   /**
-   * Returns list of all languages supported by AlgoLens with their Run & Trace capabilities
+   * Returns list of all languages supported by AlgoScope with their Run & Trace capabilities
    */
   public getCapabilities(): LanguageCapability[] {
     this.warmupTraceWorker();
@@ -129,7 +129,7 @@ export class ExecutionService {
       }
 
       if (capCopy.language === "java") {
-        capCopy.supportsTrace = isTraceAllowed;
+        capCopy.supportsTrace = isTraceAllowed && (!config.isProduction || config.ENABLE_JAVA_TRACING);
         if (!isTraceAllowed) {
           capCopy.limitations = [
             ...capCopy.limitations,
@@ -236,7 +236,7 @@ export class ExecutionService {
     }
 
     // Main API check: fail closed if no worker is configured
-    if (config.EXECUTION_ROLE !== "worker" && !config.JAVA_TRACE_WORKER_URL) {
+    if (config.EXECUTION_ROLE !== "worker" && (!config.JAVA_TRACE_WORKER_URL || (config.isProduction && !config.ENABLE_JAVA_TRACING))) {
       return {
         success: false,
         language: req.language,

@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: execution-dispatcher
+spec:
+  replicas: 1
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: execution-dispatcher }
+  template:
+    metadata:
+      labels: { app: execution-dispatcher }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: dispatcher
+          image: algolens:latest
+          args: ["node", "backend/dist/jobs/worker.js"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 384Mi }
+          env:
+            - { name: EXECUTION_ROLE, value: dispatcher }
+            - { name: DB_SSL, value: "true" }
+            - { name: QUEUE_LANES, value: java-trace }
+            - { name: PORT, value: "5051" }
+            - { name: JAVA_TRACE_WORKER_URL, value: "http://algolens-java-worker:5050" }
+            - { name: ENABLE_JAVA_TRACING, value: "true" }
+            - name: REDIS_URL
+              valueFrom: { secretKeyRef: { name: execution-coordination, key: REDIS_URL } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: algolens-secrets, key: DATABASE_URL } }
+          startupProbe: { httpGet: { path: /live, port: 5051 }, failureThreshold: 15, periodSeconds: 4 }
+          readinessProbe: { httpGet: { path: /ready, port: 5051 }, timeoutSeconds: 4 }
+          livenessProbe: { httpGet: { path: /live, port: 5051 } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: dispatcher-to-jdi }
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: algolens-java-worker }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: execution-dispatcher }
+      ports: [{ port: 5050, protocol: TCP }]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: dispatcher }
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: { app: execution-dispatcher }

@@ -211,7 +211,7 @@ public class Solution {
     });
 
     if (!loopTrace.success) {
-      throw new Error(`Java trace failed: ${loopTrace.error}`);
+      throw new Error(`Java trace failed: ${loopTrace.error}\n${loopTrace.compilationOutput ?? loopTrace.stderr}`);
     }
     if (loopTrace.events.length === 0) {
       throw new Error("Java trace returned 0 events");
@@ -500,7 +500,7 @@ public class Solution {
 public class Solution {
     public static void main(String[] args) {
         for (int i = 0; i < 5000; i++) {
-            System.out.println("AlgoLens flood test line: " + i);
+            System.out.println("AlgoScope flood test line: " + i);
         }
     }
 }
@@ -534,6 +534,15 @@ public class Solution {
       const workerHealthData = await workerHealth.json();
       if (!workerHealthData.service.includes("Java Trace Worker")) {
         throw new Error("Invalid worker health response");
+      }
+
+      const rejectedTrace = await fetch("http://localhost:5190/trace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sourceCode: "class Solution {}", maxSteps: 0 }),
+      });
+      if (rejectedTrace.status !== 400) {
+        throw new Error(`Expected 400 rejecting invalid worker steps, got ${rejectedTrace.status}`);
       }
 
       // Test dispatching a trace to the worker

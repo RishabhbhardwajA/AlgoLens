@@ -1,5 +1,5 @@
 {
-  "name": "algolens",
+  "name": "algoscope",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -12,7 +12,7 @@
     "dev:frontend": "npm --prefix frontend run dev",
     "dev:backend": "npm --prefix backend run dev",
     "build": "npm --prefix frontend run build && npm --prefix backend run build",
-    "typecheck": "npx --prefix frontend tsc --noEmit && npx --prefix backend tsc --noEmit",
+    "typecheck": "tsc -p frontend/tsconfig.json --noEmit && tsc -p backend/tsconfig.json --noEmit",
     "test": "npm --prefix backend test && npm --prefix frontend test",
     "test:backend": "npm --prefix backend test",
     "test:frontend": "npm --prefix frontend test",
@@ -71,6 +71,9 @@
     "zustand": "^5.0.15"
   },
   "overrides": {
+    "monaco-editor": {
+      "dompurify": "3.5.1"
+    },
     "source-map-js": "^1.2.2"
   }
 }

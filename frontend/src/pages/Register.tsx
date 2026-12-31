@@ -7,8 +7,8 @@ import { mapOAuthErrorMessage } from "@/utils/oauthErrors";
 
 export default function Register() {
   useDocumentMeta({
-    title: "Create Free Account | AlgoLens",
-    description: "Create an AlgoLens account to unlock Java JDI tracing, Gemini Socratic tutoring, and progress tracking.",
+    title: "Create Free Account | AlgoScope",
+    description: "Create an AlgoScope account to unlock Java JDI tracing, Gemini Socratic tutoring, and progress tracking.",
     canonicalPath: "/register",
     noIndex: true,
   });

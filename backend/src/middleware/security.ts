@@ -3,6 +3,9 @@ import helmet from "helmet";
 
 const IS_PROD = process.env.NODE_ENV === "production";
 
+export const workerContentSecurityPolicy =
+  "default-src 'none'; script-src 'unsafe-eval'; connect-src 'none'; worker-src 'none'";
+
 const CONNECT_SOURCES = IS_PROD
   ? ["'self'", "https://cdn.jsdelivr.net"]
   : [
@@ -102,7 +105,7 @@ function cleanObject(obj: any, depth: number, insideRawPayload: boolean): void {
     }
 
     const val = obj[key];
-    if (typeof val === "string" && val.includes("\0")) {
+    if (typeof val === "string" && val.includes("\0") && key !== "sourceCode" && key !== "stdin") {
       obj[key] = val.replace(/\0/g, "");
     } else if (typeof val === "object" && val !== null) {
       cleanObject(val, depth + 1, insideRawPayload || RAW_OBJECT_FIELDS.has(key));

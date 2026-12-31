@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { userRepository, sanitizeUser } from "../repositories/userRepository.js";
 import { extractSessionCookie } from "../utils/cookies.js";
 import { JWT_SECRET } from "./env.js";
+import { sessionCredentialTag } from "../services/authService.js";
 
 // Configure Local Strategy (Email + Password)
 passport.use(
@@ -39,7 +40,7 @@ passport.use(
           });
         }
 
-        return done(null, sanitizeUser(user));
+        return done(null, user);
       } catch (err) {
         return done(err);
       }
@@ -56,11 +57,14 @@ passport.use(
         ExtractJwt.fromAuthHeaderAsBearerToken(),
       ]),
       secretOrKey: JWT_SECRET,
+      algorithms: ["HS256"],
     },
-    async (jwtPayload: { id: string }, done) => {
+    async (jwtPayload: { id: string; credentialTag?: string }, done) => {
       try {
         const user = await userRepository.findUserById(jwtPayload.id);
-        if (!user) {
+        // Pre-upgrade sessions keep their original expiration during rollout.
+        if (!user || (jwtPayload.credentialTag !== undefined &&
+            jwtPayload.credentialTag !== sessionCredentialTag(user))) {
           return done(null, false);
         }
         return done(null, sanitizeUser(user));

@@ -86,7 +86,7 @@ const STATS = [
 
 export default function Home() {
   useDocumentMeta({
-    title: "AlgoLens — Interactive DSA Visualizer & Step-by-Step Debugger",
+    title: "AlgoScope — Interactive DSA Visualizer & Step-by-Step Debugger",
     description:
       "See algorithms think in real-time. Step through Data Structures and Algorithms with synchronized code, live memory models, an in-browser JavaScript sandbox, and Socratic AI tutoring.",
     keywords: [
@@ -95,7 +95,7 @@ export default function Home() {
       "data structures and algorithms",
       "JavaScript sandbox",
       "step by step debugger",
-      "AlgoLens",
+      "AlgoScope",
     ],
     canonicalPath: "/",
     ogImage: "/og-image.png",

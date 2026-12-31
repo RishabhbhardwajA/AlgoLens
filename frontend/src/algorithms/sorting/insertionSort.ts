@@ -92,8 +92,12 @@ public:
   },
 
   validateInput(input: number[]) {
-    if (!Array.isArray(input) || input.length < 2)
-      return { valid: false, error: "Array must have at least 2 elements" };
+    if (!Array.isArray(input) || !input.every(Number.isFinite)) {
+      return { valid: false, error: "Input must be an array of finite numbers" };
+    }
+    if (input.length > 50) {
+      return { valid: false, error: "Array length cannot exceed 50 elements" };
+    }
     return { valid: true };
   },
 

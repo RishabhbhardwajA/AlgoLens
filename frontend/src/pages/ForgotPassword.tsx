@@ -7,8 +7,8 @@ import { Mail, Lock, KeyRound, ArrowRight, AlertCircle, CheckCircle2 } from "luc
 
 export default function ForgotPassword() {
   useDocumentMeta({
-    title: "Reset Password | AlgoLens",
-    description: "Reset your AlgoLens password using your registered email token.",
+    title: "Reset Password | AlgoScope",
+    description: "Reset your AlgoScope password using your registered email token.",
     canonicalPath: "/forgot-password",
     noIndex: true,
   });

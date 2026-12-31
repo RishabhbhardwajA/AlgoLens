@@ -11,10 +11,8 @@ data:
   # PostgreSQL — DATABASE_URL is a secret (injected via algolens-secrets)
   DB_POOL_MAX: "10"
   DB_SSL: "true"            # Always true when connecting to RDS / Neon over TLS
-  # Set to your actual domain once DNS / ALB is configured
-  CLIENT_URL: "https://algolens.dev"
   JAVA_TRACE_WORKER_URL: "http://algolens-java-worker:5050"
-  ENABLE_JAVA_TRACING: "true"
+  ENABLE_JAVA_TRACING: "false"
   EXECUTION_ROLE: "api"
   # Gemini AI — budget controls (key itself is in algolens-secrets)
   GEMINI_MODEL: "gemini-2.5-flash"
@@ -24,5 +22,4 @@ data:
   GEMINI_MAX_OUTPUT_TOKENS: "420"
   GEMINI_CACHE_TTL_MS: "900000"
   # Email (non-secret SMTP settings; credentials are in algolens-secrets)
-  EMAIL_FROM: "AlgoLens <noreply@algolens.dev>"
   SMTP_PORT: "587"

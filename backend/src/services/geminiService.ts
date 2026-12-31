@@ -142,7 +142,7 @@ function buildSocraticTutorPrompt(req: SocraticTutorRequest): string {
     req.userQuery?.trim() || "Why did execution reach this state or how do I fix any issue here?"
   ).slice(0, 400);
 
-  return `Socratic CS tutor for AlgoLens. Be concise. Do NOT paste full solution code.
+  return `Socratic CS tutor for AlgoScope. Be concise. Do NOT paste full solution code.
 Algorithm: ${req.algorithmId}
 Question: ${query}
 
@@ -162,7 +162,7 @@ Return raw JSON only:
 }
 
 function buildEdgeCasePrompt(req: EdgeCaseRequest): string {
-  return `CS educator creating 4 concise adversarial test inputs for AlgoLens.
+  return `CS educator creating 4 concise adversarial test inputs for AlgoScope.
 Algorithm: ${req.algorithmId} (${req.algorithmCategory || "General"})
 Default Input: ${(req.defaultInput || "[1, 3, 5, 7]").slice(0, 400)}
 Code Excerpt:

@@ -278,7 +278,7 @@ export const BUG_CATALOG: BugExample[] = [
           .event({ type: "STEP", description: "Infinite Loop Detected", line: 8 })
           .callStack([sf()]).variables({ left: 0, right: 1, target, state: "FROZEN" })
           .viz(buildArrayState(arr, 0, 1, 0, null))
-          .explain("CRITICAL BUG: State is cycling infinitely between left = 0 and mid = 0! AlgoLens stopped execution to prevent browser crash.")
+          .explain("CRITICAL BUG: State is cycling infinitely between left = 0 and mid = 0! AlgoScope stopped execution to prevent browser crash.")
           .structured(
             "Infinite loop halted.",
             "Algorithm fails to make progress because pointer was not advanced past mid.",

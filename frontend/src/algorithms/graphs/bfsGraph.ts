@@ -14,17 +14,35 @@ export interface GridInput {
   end: [number, number];
 }
 
+function isCell(value: unknown, rows: number, cols: number): value is [number, number] {
+  return Array.isArray(value) && value.length === 2 &&
+    Number.isInteger(value[0]) && Number.isInteger(value[1]) &&
+    value[0] >= 0 && value[0] < rows && value[1] >= 0 && value[1] < cols;
+}
+
+function createGrid({ rows, cols, walls, start, end }: GridInput): GridCell[][] {
+  const grid = Array.from({ length: rows }, (_, row) =>
+    Array.from({ length: cols }, (_, col): GridCell => ({
+      row, col, type: "empty", state: "default",
+    }))
+  );
+  for (const [row, col] of walls ?? []) grid[row][col].type = "wall";
+  grid[start[0]][start[1]].type = "start";
+  grid[end[0]][end[1]].type = "end";
+  return grid;
+}
+
 const BFS_SOURCE = {
   typescript: [
-    "function bfs(grid: number[][], start: [r, c], end: [r, c]) {",
+    "function bfs(grid: number[][], start: [number, number], end: [number, number]) {",
     "  const rows = grid.length, cols = grid[0].length;",
     "  const queue = [start];",
-    "  const visited = new Set(['r0,c0']);",
+    "  const visited = new Set([start.join(',')]);",
     "",
     "  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];",
     "",
-    "  while (queue.length > 0) {",
-    "    const [r, c] = queue.shift();",
+    "  for (let head = 0; head < queue.length; head++) {",
+    "    const [r, c] = queue[head];",
     "    if (r === end[0] && c === end[1]) return true;",
     "",
     "    for (const [dr, dc] of dirs) {",
@@ -146,62 +164,36 @@ export const bfsGraph: VisualizableAlgorithm<GridInput> = {
   },
 
   validateInput(input: GridInput) {
-    if (!input.rows || !input.cols)
-      return { valid: false, error: "Missing rows/cols" };
-    if (!input.start || !input.end)
-      return { valid: false, error: "Missing start/end" };
+    if (!input || !Number.isInteger(input.rows) || !Number.isInteger(input.cols) ||
+        input.rows < 1 || input.cols < 1 || input.rows * input.cols > 400) {
+      return { valid: false, error: "Use positive integer dimensions with at most 400 cells." };
+    }
+    const { rows, cols, start, end, walls } = input;
+    if (!isCell(start, rows, cols) || !isCell(end, rows, cols)) {
+      return { valid: false, error: "Start and end must be cells inside the grid." };
+    }
+    if (walls !== undefined && (!Array.isArray(walls) || walls.length > rows * cols ||
+        walls.some((wall) => !isCell(wall, rows, cols) || String(wall) === String(start) || String(wall) === String(end)))) {
+      return { valid: false, error: "Walls must be inside the grid and leave the endpoints open." };
+    }
     return { valid: true };
   },
 
   initialVisualizationState(input: GridInput): VisualizationState {
-    const grid: GridCell[][] = [];
-    for (let r = 0; r < input.rows; r++) {
-      const row: GridCell[] = [];
-      for (let c = 0; c < input.cols; c++) {
-        row.push({ row: r, col: c, type: "empty", state: "default" });
-      }
-      grid.push(row);
-    }
-    if (input.walls) {
-      input.walls.forEach(([r, c]) => {
-        if (r >= 0 && r < input.rows && c >= 0 && c < input.cols) {
-          grid[r][c].type = "wall";
-        }
-      });
-    }
-    const [sr, sc] = input.start;
-    grid[sr][sc].type = "start";
-    const [er, ec] = input.end;
-    grid[er][ec].type = "end";
-    return { type: "grid", grid };
+    return { type: "grid", grid: createGrid(input) };
   },
 
   execute(input: GridInput): ExecutionStep[] {
     resetStepCounter();
     const steps: ExecutionStep[] = [];
 
-    const grid: GridCell[][] = [];
-    for (let r = 0; r < input.rows; r++) {
-      const row: GridCell[] = [];
-      for (let c = 0; c < input.cols; c++) {
-        row.push({ row: r, col: c, type: "empty", state: "default" });
-      }
-      grid.push(row);
-    }
-    if (input.walls) {
-      input.walls.forEach(([r, c]) => {
-        if (r >= 0 && r < input.rows && c >= 0 && c < input.cols)
-          grid[r][c].type = "wall";
-      });
-    }
-    grid[input.start[0]][input.start[1]].type = "start";
-    grid[input.end[0]][input.end[1]].type = "end";
+    const grid = createGrid(input);
 
     const buildState = (
       current?: [number, number]
     ): VisualizationState => ({
       type: "grid",
-      grid: JSON.parse(JSON.stringify(grid)),
+      grid: grid.map((row) => row.map((cell) => ({ ...cell }))),
       current: current ? { row: current[0], col: current[1] } : undefined,
     });
 
@@ -222,16 +214,17 @@ export const bfsGraph: VisualizableAlgorithm<GridInput> = {
 
     steps.push(
       step()
+        .event({ type: "PUSH", stackName: "queue", value: input.start, line: 3 })
         .viz(buildState())
         .explain("Initialize BFS queue with the start node.")
-        .line(4)
+        .line(3)
         .build()
     );
 
     let found = false;
 
-    while (queue.length > 0) {
-      const curr = queue.shift()!;
+    for (let head = 0; head < queue.length; head++) {
+      const curr = queue[head];
       const [r, c] = curr;
 
       if (grid[r][c].type !== "start") {
@@ -240,6 +233,7 @@ export const bfsGraph: VisualizableAlgorithm<GridInput> = {
 
       steps.push(
         step()
+          .event({ type: "POP", stackName: "queue", value: curr, line: 9 })
           .viz(buildState(curr))
           .explain(
             "Dequeue node (" + r + ", " + c + "). Checking if it's the target."
@@ -252,6 +246,7 @@ export const bfsGraph: VisualizableAlgorithm<GridInput> = {
         found = true;
         steps.push(
           step()
+            .event({ type: "FOUND", target: curr, line: 10 })
             .viz(buildState(curr))
             .explain("Target found at (" + r + ", " + c + ")!")
             .line(10)
@@ -282,6 +277,7 @@ export const bfsGraph: VisualizableAlgorithm<GridInput> = {
 
             steps.push(
               step()
+                .event({ type: "PUSH", stackName: "queue", value: [nr, nc], line: 18 })
                 .viz(buildState(curr))
                 .explain(
                   "Neighbor (" +
@@ -290,7 +286,7 @@ export const bfsGraph: VisualizableAlgorithm<GridInput> = {
                     nc +
                     ") is valid and unvisited. Enqueue it."
                 )
-                .line(16)
+                .line(18)
                 .build()
             );
           }
@@ -319,16 +315,20 @@ export const bfsGraph: VisualizableAlgorithm<GridInput> = {
       }
       steps.push(
         step()
+          .event({ type: "RETURN", functionName: "bfs", value: true, line: 10 })
+          .returns(true)
           .viz(buildState())
           .explain(
             "Reconstructed shortest path from target back to start."
           )
-          .line(22)
+          .line(10)
           .build()
       );
     } else {
       steps.push(
         step()
+          .event({ type: "RETURN", functionName: "bfs", value: false, line: 22 })
+          .returns(false)
           .viz(buildState())
           .explain(
             "Queue is empty and target was not found. No path exists."

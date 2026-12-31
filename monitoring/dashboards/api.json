@@ -1,0 +1,50 @@
+{
+  "uid": "algoscope-api",
+  "title": "AlgoScope · API health",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Requests per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "algoscope-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (rate(algoscope_requests_total[5m]))"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Mean request time in seconds",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "algoscope-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(algoscope_request_seconds_total[5m])) / sum(rate(algoscope_requests_total[5m]))"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      }
+    }
+  ]
+}

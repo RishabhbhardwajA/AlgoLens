@@ -5,7 +5,7 @@ export function buildHomeJsonLd(origin: string): Record<string, unknown>[] {
     {
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
-      name: "AlgoLens",
+      name: "AlgoScope",
       applicationCategory: "EducationalApplication",
       operatingSystem: "Web",
       url: origin,
@@ -21,7 +21,7 @@ export function buildHomeJsonLd(origin: string): Record<string, unknown>[] {
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
-      name: "AlgoLens",
+      name: "AlgoScope",
       url: origin,
       potentialAction: {
         "@type": "SearchAction",
@@ -37,7 +37,7 @@ export function buildExplorerJsonLd(origin: string): Record<string, unknown>[] {
     {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
-      name: "AlgoLens Algorithm Explorer",
+      name: "AlgoScope Algorithm Explorer",
       url: `${origin}/explore`,
       mainEntity: {
         "@type": "ItemList",
@@ -60,16 +60,16 @@ export function buildAlgorithmJsonLd(origin: string, meta: AlgorithmMeta): Recor
       "@context": "https://schema.org",
       "@type": "LearningResource",
       name: `${meta.name} Interactive Visualizer`,
-      headline: `${meta.name} Visualizer (${meta.timeComplexity}) | AlgoLens`,
+      headline: `${meta.name} Visualizer (${meta.timeComplexity}) | AlgoScope`,
       description: meta.description,
       url,
-      image: `${origin}/og/${meta.id}.png`,
+      image: `${origin}${meta.ogImage ?? `/og/${meta.id}.png`}`,
       educationalLevel: meta.difficulty,
       learningResourceType: "Interactive Simulation",
       keywords: [meta.name, meta.category, ...meta.tags].join(", "),
       provider: {
         "@type": "Organization",
-        name: "AlgoLens",
+        name: "AlgoScope",
         url: origin,
       },
     },
@@ -82,7 +82,7 @@ export function buildAlgorithmJsonLd(origin: string, meta: AlgorithmMeta): Recor
       proficiencyLevel: meta.difficulty,
       author: {
         "@type": "Organization",
-        name: "AlgoLens",
+        name: "AlgoScope",
       },
     },
   ];

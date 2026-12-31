@@ -1,4 +1,4 @@
-// API Client for AlgoLens Backend
+// API Client for AlgoScope Backend
 
 const BASE_URL = "/api";
 

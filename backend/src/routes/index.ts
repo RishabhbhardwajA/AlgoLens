@@ -7,11 +7,11 @@ import { checkDatabaseHealth } from "../db/connection.js";
 
 const router = Router();
 
-router.get("/health", async (_req: Request, res: Response) => {
+export async function databaseReadiness(_req: Request, res: Response) {
   const dbHealth = await checkDatabaseHealth();
   res.status(dbHealth.ok ? 200 : 503).json({
     status: dbHealth.ok ? "ok" : "degraded",
-    service: "AlgoLens Modular API",
+    service: "AlgoScope Modular API",
     database: {
       connected: dbHealth.ok,
       driver: dbHealth.driver,
@@ -19,7 +19,7 @@ router.get("/health", async (_req: Request, res: Response) => {
     security: "OWASP-compliant headers, rate-limiting & bcrypt/JWT active",
     timestamp: new Date().toISOString(),
   });
-});
+}
 
 router.use("/auth", authRoutes);
 router.use("/user", userRoutes);

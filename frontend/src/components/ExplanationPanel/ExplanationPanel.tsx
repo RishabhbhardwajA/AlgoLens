@@ -86,7 +86,7 @@ export function ExplanationPanel() {
             )}
           </div>
           <span className="text-xs font-bold text-slate-800 tracking-tight">
-            {mode === "interview" ? "Interview Mentor" : "AlgoLens Copilot"}
+            {mode === "interview" ? "Interview Mentor" : "AlgoScope Copilot"}
           </span>
         </div>
 

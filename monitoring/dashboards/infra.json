@@ -1,0 +1,71 @@
+{
+  "uid": "algoscope-infra",
+  "title": "AlgoScope · Resource utilization",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "API RSS in bytes",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "algoscope-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "algoscope_process_rss_bytes"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "API CPU cores",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "algoscope-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(algoscope_process_cpu_seconds_total[5m])"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Connectivity",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "algoscope-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "algoscope_database_up or on(__name__,job,instance) algoscope_redis_up"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 8
+      }
+    }
+  ]
+}

@@ -239,7 +239,35 @@ export const customTestCases = pgTable(
   ]
 );
 
+export const executions = pgTable("executions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  requestId: uuid("request_id").notNull(),
+  key: uuid("submission_key").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  language: text("language").notNull(),
+  mode: text("mode").notNull(),
+  status: text("status").notNull().default("QUEUED"),
+  attempts: integer("attempts").notNull().default(0),
+  payload: jsonb("payload"),
+  result: jsonb("result"),
+  error: text("error"),
+  lease: uuid("lease"),
+  leaseUntil: timestamp("lease_until", { withTimezone: true }),
+  available: timestamp("available", { withTimezone: true }).defaultNow().notNull(),
+  submitted: timestamp("submitted", { withTimezone: true }).defaultNow().notNull(),
+  started: timestamp("started", { withTimezone: true }),
+  finished: timestamp("finished", { withTimezone: true }),
+  deadline: timestamp("deadline", { withTimezone: true }).notNull(),
+}, (t) => [
+  uniqueIndex("execution_submission").on(t.userId, t.key),
+  index("execution_history").on(t.userId, t.submitted, t.id),
+  index("execution_dispatch").on(t.status, t.available),
+  index("execution_retention").on(t.finished),
+]);
+
 export const dbSchema = {
+  executions,
   users,
   otpVerifications,
   userBookmarks,

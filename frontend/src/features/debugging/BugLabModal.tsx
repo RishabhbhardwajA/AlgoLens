@@ -83,7 +83,7 @@ export function BugLabModal({ isOpen, onClose }: BugLabModalProps) {
     <ModalPortal
       isOpen={isOpen}
       onClose={onClose}
-      ariaLabel="AlgoLens Bug Lab"
+      ariaLabel="AlgoScope Bug Lab"
       dialogClassName="w-full max-w-4xl bg-white/92 backdrop-blur-2xl rounded-3xl shadow-[0_24px_60px_-12px_rgba(99,102,241,0.22)] border border-white/95 ring-1 ring-indigo-500/10 overflow-hidden flex flex-col max-h-[90vh]"
     >
       {/* Header */}
@@ -94,7 +94,7 @@ export function BugLabModal({ isOpen, onClose }: BugLabModalProps) {
           </div>
           <div className="min-w-0">
             <h3 className="text-sm font-bold text-slate-800 flex flex-wrap items-center gap-2">
-              <span>AlgoLens Bug Lab</span>
+              <span>AlgoScope Bug Lab</span>
               <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100/90 text-rose-800 border border-rose-200/80">
                 Deliberate Mistakes
               </span>

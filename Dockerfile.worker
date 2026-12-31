@@ -1,5 +1,5 @@
 # =========================================================================
-# AlgoLens — Dedicated Isolated Java Trace Worker
+# AlgoScope — Dedicated Isolated Java Trace Worker
 # =========================================================================
 # Runs exclusively as a locked-down execution sandbox for Java JDI debugging.
 # Hardening:
@@ -23,10 +23,7 @@ RUN npm ci
 COPY backend/ backend/
 COPY tsconfig.json ./
 
-# Pre-compile JavaTracer class bytecode during image build
-RUN mkdir -p backend/dist/tracer/java && \
-    javac --add-modules jdk.jdi -d backend/dist/tracer/java backend/src/tracer/java/com/algolens/tracer/JavaTracer.java && \
-    npm --prefix backend run build
+RUN npm --prefix backend run build
 
 # -------------------------------------------------------------------------
 # Production Dependencies Only Stage
@@ -54,6 +51,7 @@ RUN apk add --no-cache openjdk21-jdk dumb-init && \
            /opt/yarn*
 
 ENV NODE_ENV=production \
+    EXECUTION_ROLE=worker \
     PORT=5050
 
 WORKDIR /app

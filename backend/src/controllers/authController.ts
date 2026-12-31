@@ -10,7 +10,7 @@ import {
   parseCookies,
   OAUTH_STATE_COOKIE_NAME,
 } from "../utils/cookies.js";
-import type { AuthenticatedRequest } from "../types/index.js";
+import type { AuthenticatedRequest, UserRecord } from "../types/index.js";
 
 function sanitizeRedirectPath(rawPath: unknown): string {
   if (
@@ -109,7 +109,7 @@ export function renderOAuthPopupHtml(params: {
       };
   const candidateTargets = Array.from(new Set([params.targetOrigin, ...getAllowedFrontendOrigins()]));
 
-  const titleText = isSuccess ? "Signed in to AlgoLens" : "Google Sign-In Issue";
+  const titleText = isSuccess ? "Signed in to AlgoScope" : "Google Sign-In Issue";
   const safeTitle = escapeHtml(titleText);
   const safeMessage = escapeHtml(params.message);
   const safeFallbackHref = escapeHtml(params.fallbackUrl);
@@ -135,7 +135,7 @@ export function renderOAuthPopupHtml(params: {
     <div class="badge">${isSuccess ? "&#10003;" : "!"}</div>
     <h1>${safeTitle}</h1>
     <p>${safeMessage}</p>
-    <a class="btn" href="${safeFallbackHref}" onclick="try{window.close();}catch(e){}">Return to AlgoLens</a>
+    <a class="btn" href="${safeFallbackHref}" onclick="try{window.close();}catch(e){}">Return to AlgoScope</a>
   </div>
   <script>
     (function () {
@@ -251,7 +251,7 @@ export const authController = {
 
       return res.status(201).json({
         success: true,
-        message: "Email verified! Welcome to AlgoLens.",
+        message: "Email verified! Welcome to AlgoScope.",
         user: result.user,
       });
     } catch (error) {
@@ -276,7 +276,7 @@ export const authController = {
     passport.authenticate(
       "local",
       { session: false },
-      async (err: Error | null, user: any, info: any) => {
+      async (err: Error | null, user: UserRecord | false, info?: { message?: string }) => {
         if (err) return next(err);
         if (!user) {
           return res.status(401).json({
@@ -430,7 +430,7 @@ export const authController = {
         return res.send(
           renderOAuthPopupHtml({
             status: "success",
-            message: "Google Sign-In succeeded! Returning to AlgoLens...",
+            message: "Google Sign-In succeeded! Returning to AlgoScope...",
             targetOrigin,
             fallbackUrl: `${targetOrigin}${nextPath}`,
           })
@@ -511,7 +511,8 @@ export const authController = {
       const user = authReq.user!;
       const { currentPassword, newPassword } = req.body;
 
-      await authService.changePassword(user.id, currentPassword, newPassword);
+      const token = await authService.changePassword(user.id, currentPassword, newPassword);
+      setSessionCookie(res, token);
 
       return res.json({
         success: true,

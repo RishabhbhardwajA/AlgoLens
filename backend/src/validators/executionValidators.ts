@@ -19,11 +19,15 @@ const executionBodySchema = z.strictObject({
     .max(32, "Field 'language' cannot exceed 32 characters."),
   sourceCode: z
     .string({ error: "Field 'sourceCode' is required and cannot be empty." })
-    .max(MAX_SOURCE_CODE_BYTES, "Source code exceeds the maximum allowed size of 32KB.")
+    .refine(value => !/[\0\uD800-\uDFFF]/u.test(value), "Expected Unicode text without NUL bytes.")
+    .refine((value) => Buffer.byteLength(value) <= MAX_SOURCE_CODE_BYTES,
+      "Source code exceeds the maximum allowed size of 32KB.")
     .refine((v) => v.trim().length > 0, "Field 'sourceCode' is required and cannot be empty."),
   stdin: z
     .string({ error: "Field 'stdin' must be a string." })
-    .max(MAX_STDIN_BYTES, "Standard input exceeds the maximum allowed size of 16KB.")
+    .refine(value => !/[\0\uD800-\uDFFF]/u.test(value), "Expected Unicode text without NUL bytes.")
+    .refine((value) => Buffer.byteLength(value) <= MAX_STDIN_BYTES,
+      "Standard input exceeds the maximum allowed size of 16KB.")
     .optional(),
   cpuTimeLimitSec: z
     .number({ error: "cpuTimeLimitSec must be a number between 0.1 and 5." })
@@ -50,6 +54,12 @@ const executionBodySchema = z.strictObject({
     .max(10000, "timeoutMs cannot exceed 10000 ms.")
     .optional(),
 });
+
+export const workerTraceSchema = executionBodySchema.pick({
+  sourceCode: true,
+  maxSteps: true,
+  timeoutMs: true,
+}).extend({ language: z.literal("java").optional() });
 
 /**
  * Shared Zod validation middleware for code execution (/run) and tracing (/trace).

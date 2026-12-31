@@ -1,0 +1,16 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: algolens-deployment
+  namespace: algolens
+spec:
+  template:
+    spec:
+      containers:
+        - name: algolens
+          env:
+            - name: REDIS_URL
+              valueFrom: { secretKeyRef: { name: execution-coordination, key: REDIS_URL } }
+            - name: METRICS_TOKEN
+              valueFrom: { secretKeyRef: { name: execution-coordination, key: METRICS_TOKEN } }
+            - { name: QUEUE_LANES, value: java-trace }

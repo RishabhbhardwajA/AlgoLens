@@ -1,6 +1,6 @@
 {
-  "name": "AlgoLens — Interactive DSA Platform",
-  "short_name": "AlgoLens",
+  "name": "AlgoScope — Interactive DSA Platform",
+  "short_name": "AlgoScope",
   "description": "See algorithms think in real-time with interactive step-by-step DSA visualization, OpenJDK JDI traces, and Big-O benchmarks.",
   "start_url": "/",
   "display": "standalone",

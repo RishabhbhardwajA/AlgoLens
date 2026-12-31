@@ -111,9 +111,9 @@ rounded:
   full: 9999px
 ---
 
-# AlgoLens — Luminous Frosted Canvas Design System
+# AlgoScope — Luminous Frosted Canvas Design System
 
-Extracted via Stitch MCP (`Luminous Frosted Canvas`) and adapted strictly to preserve AlgoLens's existing `#FAF8FF` light lavender-white palette and component architecture.
+Extracted via Stitch MCP (`Luminous Frosted Canvas`) and adapted strictly to preserve AlgoScope's existing `#FAF8FF` light lavender-white palette and component architecture.
 
 ## 1. Atmospheric Depth & Elevation Layers (Light Mode Only)
 

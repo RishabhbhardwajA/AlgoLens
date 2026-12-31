@@ -101,20 +101,20 @@ export class MockExecutionProvider implements ExecutionProvider {
       output = "Fibonacci(7) = 13\n";
     } else if (code.includes("System.out.println")) {
       const match = code.match(/System\.out\.println\(([^)]+)\)/);
-      output = match ? `${match[1].replace(/["']/g, "").trim()}\n` : "AlgoLens Java Execution completed.\n";
+      output = match ? `${match[1].replace(/["']/g, "").trim()}\n` : "AlgoScope Java Execution completed.\n";
     } else if (code.includes("print(")) {
       if (code.includes("sum(nums)")) {
         output = "6\n";
       } else {
         const match = code.match(/print\((.*)\)/);
-        output = match ? `${match[1].trim().replace(/["']/g, "")}\n` : "AlgoLens Python Execution completed.\n";
+        output = match ? `${match[1].trim().replace(/["']/g, "")}\n` : "AlgoScope Python Execution completed.\n";
       }
     } else if (code.includes("console.log")) {
       const match = code.match(/console\.log\(([^)]+)\)/);
-      output = match && match[1].includes("reduce") ? "60\n" : (match ? `${match[1].replace(/["']/g, "").trim()}\n` : "AlgoLens JS Execution completed.\n");
+      output = match && match[1].includes("reduce") ? "60\n" : (match ? `${match[1].replace(/["']/g, "").trim()}\n` : "AlgoScope JS Execution completed.\n");
     } else if (code.includes("std::cout")) {
       const match = code.match(/std::cout\s*<<\s*([^<;\n]+)/);
-      output = match ? `${match[1].trim().replace(/["']/g, "")}\n` : "AlgoLens C++ Execution completed successfully.\n";
+      output = match ? `${match[1].trim().replace(/["']/g, "")}\n` : "AlgoScope C++ Execution completed successfully.\n";
     } else {
       output = `Program executed successfully in ${lang}.\nOutput: [Done]\n`;
     }

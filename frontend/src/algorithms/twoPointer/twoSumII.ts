@@ -1,3 +1,4 @@
+import { isAscending, isFiniteTraceArray } from "../numericInput";
 import { resetStepCounter, step, frame } from "@/engine/stepBuilder";
 import { resolveSourceLine, getAlgorithmSource } from "@/utils/sourceLineMapper";
 import type {
@@ -107,10 +108,11 @@ public:
   },
 
   validateInput(input: TwoSumInput) {
-    if (!Array.isArray(input.array) || input.array.length < 2)
-      return { valid: false, error: "Array must have at least 2 elements" };
-    const sorted = [...input.array].sort((a, b) => a - b);
-    if (JSON.stringify(sorted) !== JSON.stringify(input.array))
+    if (!isFiniteTraceArray(input?.array) || input.array.length < 2)
+      return { valid: false, error: "Enter 2 to 100 finite numbers." };
+    if (!Number.isFinite(input.target))
+      return { valid: false, error: "Target must be a finite number" };
+    if (!isAscending(input.array))
       return { valid: false, error: "Array must be sorted in ascending order" };
     return { valid: true };
   },

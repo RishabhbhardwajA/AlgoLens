@@ -124,7 +124,7 @@ int main() {
     supportsTrace: false,
     limitations: [
       "Run mode executes via Node.js runtime",
-      "Client-side JavaScript also has instant tracing in AlgoLens Web Worker",
+      "Client-side JavaScript also has instant tracing in AlgoScope Web Worker",
     ],
     defaultBoilerplate: `function binarySearch(arr, target) {
   let low = 0;

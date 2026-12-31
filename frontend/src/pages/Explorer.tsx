@@ -10,11 +10,15 @@ import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { buildExplorerJsonLd } from "@/utils/seoSchemas";
 
 const DIFFICULTIES: Difficulty[] = ["Easy", "Medium", "Hard"];
+const TOPICS = Array.from(new Set(ALGORITHM_META.flatMap((item) => item.subcategory ? [item.subcategory] : []))).sort();
+const CATEGORY_COUNTS = new Map(CATEGORIES.map((category) => [
+  category, ALGORITHM_META.filter((item) => item.category === category).length,
+]));
 
 export default function Explorer() {
   const [searchParams, setSearchParams] = useSearchParams();
   useDocumentMeta({
-    title: `Algorithm Explorer — ${ALGORITHM_META.length} Interactive DSA Visualizers | AlgoLens`,
+    title: `Algorithm Explorer — ${ALGORITHM_META.length} Interactive DSA Visualizers | AlgoScope`,
     description:
       "Browse interactive algorithm visualizers across Arrays, Two Pointers, Sorting, Binary Trees, Recursion, Linked Lists, Graphs, and Dynamic Programming.",
     keywords: [
@@ -40,6 +44,8 @@ export default function Explorer() {
   const [search, setSearch] = useState(initialQuery);
   const [selectedCategory, setSelectedCategory] = useState<AlgorithmCategory | "All">(initialCategory);
   const [selectedDifficulty, setSelectedDifficulty] = useState<Difficulty | "All">("All");
+  const [topic, setTopic] = useState("");
+  const [alphabetical, setAlphabetical] = useState(false);
 
   useEffect(() => {
     const q = searchParams.get("q") ?? "";
@@ -60,12 +66,10 @@ export default function Explorer() {
   };
 
   const filtered = useMemo(() => {
-    return ALGORITHM_META.filter((alg: AlgorithmMeta) => {
+    const query = search.trim().toLowerCase();
+    const results = ALGORITHM_META.filter((alg: AlgorithmMeta) => {
       const matchesSearch =
-        !search ||
-        alg.name.toLowerCase().includes(search.toLowerCase()) ||
-        alg.description.toLowerCase().includes(search.toLowerCase()) ||
-        alg.tags.some((t) => t.includes(search.toLowerCase()));
+        [alg.name, alg.description, alg.category, ...alg.tags].some((value) => value.toLowerCase().includes(query));
 
       const matchesCategory =
         selectedCategory === "All" || alg.category === selectedCategory;
@@ -73,9 +77,10 @@ export default function Explorer() {
       const matchesDifficulty =
         selectedDifficulty === "All" || alg.difficulty === selectedDifficulty;
 
-      return matchesSearch && matchesCategory && matchesDifficulty;
+      return matchesSearch && matchesCategory && matchesDifficulty && (!topic || topic === alg.subcategory);
     });
-  }, [search, selectedCategory, selectedDifficulty]);
+    return alphabetical ? results.sort((a, b) => a.name.localeCompare(b.name)) : results;
+  }, [search, selectedCategory, selectedDifficulty, topic, alphabetical]);
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-transparent">
@@ -143,6 +148,7 @@ export default function Explorer() {
             {(["All", ...CATEGORIES] as const).map((cat) => (
               <button
                 key={cat}
+                aria-pressed={selectedCategory === cat}
                 onClick={() => {
                   const next = cat as AlgorithmCategory | "All";
                   setSelectedCategory(next);
@@ -158,7 +164,7 @@ export default function Explorer() {
                   color: selectedCategory === cat ? "#4338CA" : "#475569",
                 }}
               >
-                {cat}
+                {cat} ({cat === "All" ? ALGORITHM_META.length : CATEGORY_COUNTS.get(cat)})
               </button>
             ))}
           </div>
@@ -170,6 +176,7 @@ export default function Explorer() {
               return (
                 <button
                   key={d}
+                  aria-pressed={isActive}
                   onClick={() => setSelectedDifficulty(d as Difficulty | "All")}
                   className={cn(
                     "px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider border transition-all backdrop-blur-md shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
@@ -191,13 +198,31 @@ export default function Explorer() {
               );
             })}
           </div>
+          <div className="flex flex-wrap gap-3 text-sm text-slate-700">
+            <label className="flex items-center gap-2">
+              Topic
+              <select aria-label="Topic" value={topic} onChange={(event) => setTopic(event.target.value)}
+                className="rounded-xl border border-slate-300 bg-white/85 px-2 py-1">
+                <option value="">All topics</option>
+                {TOPICS.map((name) => <option key={name}>{name}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2">
+              Sort
+              <select aria-label="Sort" value={alphabetical ? "alphabetical" : "catalog"} onChange={(event) => setAlphabetical(event.target.value === "alphabetical")}
+                className="rounded-xl border border-slate-300 bg-white/85 px-2 py-1">
+                <option value="catalog">Catalog order</option>
+                <option value="alphabetical">A to Z</option>
+              </select>
+            </label>
+          </div>
         </div>
       </div>
 
       {/* Results count */}
       <div className="mb-6 flex items-center space-x-2">
         <div className="h-px flex-1" style={{ background: "rgba(226, 232, 240, 0.8)" }}></div>
-        <div className="text-[10px] font-mono tracking-widest uppercase font-bold px-4" style={{ color: "#475569" }}>
+        <div role="status" className="text-[10px] font-mono tracking-widest uppercase font-bold px-4" style={{ color: "#475569" }}>
           {filtered.length} Match{filtered.length !== 1 ? "es" : ""} Found
         </div>
         <div className="h-px flex-1" style={{ background: "rgba(226, 232, 240, 0.8)" }}></div>

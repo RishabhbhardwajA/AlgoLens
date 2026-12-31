@@ -1,18 +1,35 @@
 import { useEffect, useRef, useCallback, useState } from "react";
-import MonacoEditor, { type Monaco } from "@monaco-editor/react";
+import MonacoEditor, { loader, type Monaco } from "@monaco-editor/react";
+import * as monaco from "monaco-editor";
 import type { editor } from "monaco-editor";
+import EditorWorker from "monaco-editor/editor/editor.worker.js?worker";
+import TypeScriptWorker from "monaco-editor/language/typescript/ts.worker.js?worker";
 import { useExecutionStore, useCurrentStep } from "@/engine/useExecutionController";
 import { AppErrorBoundary } from "@/components/common/AppErrorBoundary";
 import { cn } from "@/utils/cn";
+
+Object.assign(globalThis, {
+  MonacoEnvironment: {
+    getWorker(_id: string, label: string) {
+      return label === "typescript" || label === "javascript" ? new TypeScriptWorker() : new EditorWorker();
+    },
+  },
+});
+loader.config({ monaco });
+
+const lessonSourceFiles = import.meta.glob<string>("../../algorithms/lessons/*.ts", {
+  query: "?raw", import: "default",
+});
 
 const LANG_MAP: Record<string, string> = {
   typescript: "TypeScript",
   python: "Python",
   java: "Java",
   cpp: "C++",
+  plaintext: "Pseudocode",
 };
 
-function defineAlgoLensTheme(monaco: Monaco) {
+function defineAlgoScopeTheme(monaco: Monaco) {
   monaco.editor.defineTheme("algolens-light", {
     base: "vs",
     inherit: true,
@@ -35,6 +52,9 @@ export function CodeEditorPanel() {
   const monacoRef = useRef<Monaco | null>(null);
   const decorationsRef = useRef<string[]>([]);
   const [activeLang, setActiveLang] = useState<string>("typescript");
+  const [implementation, setImplementation] = useState<{ file: string; source: string }>();
+  const implementationFile = algorithm?.implementationFile;
+  const showImplementation = Boolean(implementationFile && activeLang === "typescript");
 
   useEffect(() => {
     if (algorithm) {
@@ -46,9 +66,22 @@ export function CodeEditorPanel() {
     }
   }, [algorithm]);
 
+  useEffect(() => {
+    if (!showImplementation || !implementationFile) return;
+    let cancelled = false;
+    const load = lessonSourceFiles[`../../algorithms/lessons/${implementationFile}.ts`];
+    const unavailable = "// The TypeScript reference could not be loaded.";
+    const setSource = (source: string) => {
+      if (!cancelled) setImplementation({ file: implementationFile, source });
+    };
+    if (load) void load().then(setSource, () => setSource(unavailable));
+    else setSource(unavailable);
+    return () => { cancelled = true; };
+  }, [implementationFile, showImplementation]);
+
   const isMultiLang = Boolean(algorithm && typeof algorithm.sourceCode === "object");
   const isExecutingLang = Boolean(
-    algorithm && (!isMultiLang || activeLang === "typescript" || activeLang === algorithm.language)
+    algorithm && !showImplementation && (!isMultiLang || activeLang === "typescript" || activeLang === algorithm.language)
   );
 
   const highlightLine = useCallback((lineNumber: number) => {
@@ -99,16 +132,22 @@ export function CodeEditorPanel() {
     );
   }
 
-  const sourceCodeStr = isMultiLang
+  let sourceCodeStr = isMultiLang
     ? (algorithm.sourceCode as Record<string, string>)[activeLang]
     : (algorithm.sourceCode as string);
+  if (showImplementation) {
+    sourceCodeStr = implementation?.file === implementationFile
+      ? implementation?.source ?? ""
+      : "// Loading TypeScript reference…";
+  }
 
   return (
     <div className="flex flex-col h-full panel rounded-3xl overflow-hidden">
       <PanelHeader
         activeLang={activeLang}
         setActiveLang={setActiveLang}
-        availableLangs={isMultiLang ? Object.keys(algorithm.sourceCode as object) : [algorithm.language]}
+        availableLangs={isMultiLang ? Object.keys(algorithm.sourceCode as object)
+          : implementationFile ? [algorithm.language, "typescript"] : [algorithm.language]}
       />
       {currentStep && isExecutingLang && (
         <div className="px-3.5 py-1.5 bg-indigo-50/75 backdrop-blur-sm border-b border-indigo-200/50 text-[11px] font-mono text-indigo-800 font-semibold flex items-center gap-2 shrink-0">
@@ -123,7 +162,7 @@ export function CodeEditorPanel() {
             language={activeLang === "cpp" ? "cpp" : activeLang}
             value={sourceCodeStr}
             theme="algolens-light"
-            beforeMount={defineAlgoLensTheme}
+            beforeMount={defineAlgoScopeTheme}
             loading={
               <StaticCodeFallback
                 sourceCode={sourceCodeStr}
@@ -157,7 +196,7 @@ export function CodeEditorPanel() {
             onMount={(ed, monaco) => {
               editorRef.current = ed;
               monacoRef.current = monaco;
-              defineAlgoLensTheme(monaco);
+              defineAlgoScopeTheme(monaco);
               monaco.editor.setTheme("algolens-light");
               if (currentStep && isExecutingLang) highlightLine(currentStep.line);
             }}
@@ -178,7 +217,7 @@ export function CodeEditorPanel() {
               isExecutingLang ? "bg-indigo-500" : "bg-slate-400"
             )}
           />
-          <span>{isExecutingLang ? "AST Synced" : "Read Only"}</span>
+          <span>{isExecutingLang ? algorithm.lesson ? "Trace Synced" : "AST Synced" : "Read Only"}</span>
         </div>
       </div>
     </div>

@@ -7,8 +7,8 @@ import { mapOAuthErrorMessage } from "@/utils/oauthErrors";
 
 export default function Login() {
   useDocumentMeta({
-    title: "Sign In | AlgoLens",
-    description: "Sign in to AlgoLens to run custom code, summon Gemini Socratic Tutor, and track DSA progress.",
+    title: "Sign In | AlgoScope",
+    description: "Sign in to AlgoScope to run custom code, summon Gemini Socratic Tutor, and track DSA progress.",
     canonicalPath: "/login",
     noIndex: true,
   });
@@ -47,7 +47,7 @@ export default function Login() {
             <div className="flex justify-center mb-3">
               <Logo linkHome variant="full" size="md" tone="light" showSubtitle />
             </div>
-            <h1 className="text-xl font-bold text-slate-900">Welcome to AlgoLens</h1>
+            <h1 className="text-xl font-bold text-slate-900">Welcome to AlgoScope</h1>
             <p className="text-xs text-slate-500 mt-1">
               Sign in to run custom code, summon Gemini Socratic Tutor, and track DSA mastery.
             </p>

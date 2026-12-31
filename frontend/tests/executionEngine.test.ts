@@ -4,7 +4,7 @@ import { twoSumII } from "../src/algorithms/twoPointer/twoSumII";
 import { bubbleSort } from "../src/algorithms/sorting/bubbleSort";
 import { mergeSort } from "../src/algorithms/sorting/mergeSort";
 import { resetStepCounter } from "../src/engine/stepBuilder";
-import { runCustomAlgorithm } from "../src/engine/customCodeRunner";
+import { runCustomAlgorithm, runCustomAlgorithmAsync } from "../src/engine/customCodeRunner";
 import { convertTraceToExecutionSteps } from "../src/utils/traceAdapter";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { useExecutionStore } from "../src/engine/useExecutionController";
@@ -211,5 +211,20 @@ assert.ok(
   "Blocked network call must throw explicit Security Violation error"
 );
 console.log("✓ JS sandbox console capture, return values, and security lockdown verified.");
+
+// A browser without a worker must never evaluate playground code on its UI thread.
+const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+Object.defineProperty(globalThis, "window", { configurable: true, value: {} });
+try {
+  const unavailable = await runCustomAlgorithmAsync("return 42;", [1, 2]);
+  assert.equal(unavailable.success, false);
+  assert.match(unavailable.error ?? "", /execution worker could not start/);
+} finally {
+  if (originalWindow) {
+    Object.defineProperty(globalThis, "window", originalWindow);
+  } else {
+    Reflect.deleteProperty(globalThis, "window");
+  }
+}
 
 console.log("\n🎉 ALL EXECUTION ENGINE TESTS PASSED!");

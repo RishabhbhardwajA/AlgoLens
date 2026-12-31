@@ -1,0 +1,9 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: algolens-java-worker
+  namespace: algolens
+spec:
+  template:
+    spec:
+      runtimeClassName: gvisor
